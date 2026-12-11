@@ -16,7 +16,8 @@
   report  合并打分 → 结果.md / 结果.json（排名用程序自己的规则 rank_results，只写实测的数字）+ 每一步用时
   progress  训练中途把进度和日志写进结果文件夹（GitHub 上每个任务结束时提交）
   pack / unpack  打包 / 还原状态：tar 按原来的绝对路径；修改时间按纳秒还原（训练素材的指纹里有录音文件的修改时间，
-                 差一点就会被当成「素材改过」从头练）
+                 差一点就会被当成「素材改过」从头练）；打包时记下每一份的字节数和 sha256，解开以前先核对
+  verify  核对下载下来的打包状态是不是全的（ci.sh fetch 用：不全就重新下载）
 
 本机检查（不用真的 GPT-SoVITS）见 tests/test_train_exp.py：用 tests/fake_gptsovits.py 的替身把 prep → train（中途停、
 接着练）→ eval → plan → report 整个走一遍。
@@ -215,21 +216,60 @@ def pack(ctx: Ctx, kind: str, out: Path) -> Dict[str, Any]:
     ex = " ".join(f"--exclude={shlex.quote(e)}" for e in excl)
     cmd = f"set -o pipefail; tar --format=posix {ex} -C / -cf - {rel} | split -b {SPLIT_BYTES} -d -a 3 - {shlex.quote(str(out / 'state.tar.'))}"
     subprocess.run(["bash", "-c", cmd], check=True)
-    size = sum(p.stat().st_size for p in out.glob("state.tar.*"))
+    # 每一份的名字、字节数、sha256 也记下来：下一台机器解开以前核对是不是全的
+    # （11-25 train-4：state-3 打包了 4 份，下载那一步没报错却只下来 3 份，tar 读到一半「Unexpected EOF」，接力断了）
+    parts = sorted(out.glob("state.tar.*"))
+    manifest["parts"] = [{"name": p.name, "bytes": p.stat().st_size, "sha256": sha256(p)} for p in parts]
+    write_json(out / "mtimes.json", manifest)
+    size = sum(p.stat().st_size for p in parts)
     info = {"kind": kind, "files": len(manifest["files"]), "bytes": size, "seconds": round(time.time() - t0, 1),
-            "parts": len(list(out.glob("state.tar.*")))}
+            "parts": len(parts)}
     log(f"打包 {kind}：{info['files']} 个文件，{size / 1e9:.2f} GB，{info['parts']} 份，{info['seconds']} 秒")
     return info
 
 
+def verify_pack(src: Path, check_sha: bool = True) -> Tuple[List[Path], Optional[Path], List[str]]:
+    """核对打包好的状态是不是全的：(按顺序的每一份, mtimes.json, 问题)。问题是空的才能解开。
+    打包时记下了每一份（名字、字节数、sha256）就逐份核对；以前的打包没有记，就只看编号是不是从 000 起连着的。"""
+    src = Path(src)
+    found = {p.name: p for p in sorted(src.rglob("state.tar.*"))}
+    man_path = next(iter(sorted(src.rglob("mtimes.json"))), None)
+    if not found or man_path is None:
+        return [], man_path, [f"{src} 里没有打包好的状态（state.tar.* 和 mtimes.json）"]
+    man = read_json(man_path, {}) or {}
+    want = man.get("parts")
+    problems: List[str] = []
+    if want:
+        parts: List[Path] = []
+        for w in want:
+            p = found.get(w["name"])
+            if p is None:
+                problems.append(f"少了 {w['name']}（打包时一共 {len(want)} 份）")
+                continue
+            parts.append(p)
+            if p.stat().st_size != int(w["bytes"]):
+                problems.append(f"{w['name']}：{p.stat().st_size} 字节，打包时 {w['bytes']} 字节")
+            elif check_sha and w.get("sha256") and sha256(p) != w["sha256"]:
+                problems.append(f"{w['name']}：sha256 和打包时不一样")
+        extra = sorted(set(found) - {w["name"] for w in want})
+        if extra:
+            problems.append(f"多出来的：{'、'.join(extra)}")
+    else:
+        names = sorted(found)
+        expect = [f"state.tar.{i:03d}" for i in range(len(names))]
+        if names != expect:
+            problems.append(f"编号不连着：{'、'.join(names)}")
+        parts = [found[n] for n in names]
+    return parts, man_path, problems
+
+
 def unpack(src: Path, drop: bool = False) -> Dict[str, Any]:
-    """还原：解开 tar，再按记下的纳秒还原每个文件的修改时间，核对大小。"""
+    """还原：先核对每一份都在、大小和 sha256 都对，再解开 tar，按记下的纳秒还原每个文件的修改时间，核对大小。"""
     t0 = time.time()
     src = Path(src)
-    parts = sorted(src.rglob("state.tar.*"))
-    man_path = next(iter(sorted(src.rglob("mtimes.json"))), None)
-    if not parts or man_path is None:
-        raise SystemExit(f"{src} 里没有打包好的状态（state.tar.* 和 mtimes.json）")
+    parts, man_path, problems = verify_pack(src)
+    if problems:
+        raise SystemExit("打包好的状态不全，不能解开：\n" + "\n".join(problems))
     cmd = "set -o pipefail; cat " + " ".join(shlex.quote(str(p)) for p in parts) + " | tar -xf - -C /"
     subprocess.run(["bash", "-c", cmd], check=True)
     man = read_json(man_path, {})
@@ -470,6 +510,19 @@ class StopGuard(threading.Thread):
         #: 一轮要练两三个小时时，这台机器上看不到连着存的两轮，就用「开始练 → 存下第一轮」估计每轮多久（多算了加载模型的
         #: 一两分钟，宁可早停）
         self.stage_started: Dict[str, float] = {}
+        #: 这台机器上实测的每轮用时。GitHub 的机器快慢差一倍（11-25：同样的一轮 73 分钟 / 150 分钟），
+        #: 只看以前几台的中位数会低估慢机器：train-3 自己量到 150 分钟、只剩 136 分钟，按中位数 73 分钟接着练，
+        #: 练了 136 分钟到时间被停下，这半轮白练
+        self.local: Dict[str, List[float]] = {}
+
+    def estimate(self, kind: str) -> Optional[float]:
+        """下一轮大概要多久（秒）：以前几台的中位数和这台机器自己量到的，取大的（宁可早停）。"""
+        h = self.hist.get(kind) or []
+        est = statistics.median(h[-5:]) if h else None
+        mine = self.local.get(kind) or []
+        if mine:
+            est = max(est or 0.0, max(mine))
+        return est
 
     def note_progress(self, msg: str) -> None:
         if "共" in msg and "轮" in msg:
@@ -513,10 +566,12 @@ class StopGuard(threading.Thread):
                     if prev is not None and prev >= self.job_start and m > prev:   # 这台机器上连着存的两轮：一轮的用时
                         ev["epoch_seconds"] = round(m - prev, 1)
                         self.hist.setdefault(kind, []).append(ev["epoch_seconds"])
+                        self.local.setdefault(kind, []).append(ev["epoch_seconds"])
                     elif first and kind in self.stage_started and m > self.stage_started[kind]:
                         ev["epoch_seconds"] = round(m - self.stage_started[kind], 1)   # 开始练 → 存下第一轮（含加载）
                         ev["from_stage_start"] = True
                         self.hist.setdefault(kind, []).append(ev["epoch_seconds"])
+                        self.local.setdefault(kind, []).append(ev["epoch_seconds"])
                     self.events.append(ev)
                     log(f"存下了 {'音色 LoRA' if kind == 'lora' else '语气 GPT'} 第 {e} 轮"
                         + (f"（这一轮 {ev['epoch_seconds'] / 60:.1f} 分钟）" if "epoch_seconds" in ev else ""))
@@ -528,8 +583,7 @@ class StopGuard(threading.Thread):
                 self._request_stop("这台机器的时间到了（没练完的这一轮下次从最后存的那一轮接着练）")
                 return
             if new:
-                h = self.hist.get(nxt) or []
-                est = statistics.median(h[-5:]) if h else None
+                est = self.estimate(nxt)
                 if est and now + 1.1 * est > self.deadline:
                     self._request_stop(f"刚存完一轮；{'音色' if nxt == 'lora' else '语气'}每轮实测大约 {est / 60:.0f} 分钟，"
                                f"这台机器剩下 {(self.deadline - now) / 60:.0f} 分钟，练不完下一轮")
@@ -1071,9 +1125,11 @@ on:
 
 permissions:
   contents: write
+  actions: read
 
 # 一次要跑一两天。只有改了这三个文件才会触发（别的推送不会）；触发了就是有意从头再练：新的一次取消正在跑的
 # （11-24：训练用的文字处理改了——英文后面的「，」「、」不再被丢掉——要用新代码重练）
+# （12-11：11-25 那次练到音色第 6 轮时 train-4 下载得不全、接力断了，存的进度也已经过期，修好下载核对以后从头再练）
 concurrency:
   group: train-real-${{ github.ref }}
   cancel-in-progress: true
@@ -1109,6 +1165,15 @@ def _upload(name: str, path: str, cond: str = "", days: int = 5, files: bool = F
     return out
 
 
+def _fetch(art: str) -> List[str]:
+    """下载上一步打包好的状态（几 GB）并核对是不是全的；不全就用 gh 重新下载（ci.sh fetch）。
+    11-25 train-4：actions/download-artifact 下载 6.3 GB 的 state-3 时没报错、也没写「下载完了」，4 份只下来 3 份。"""
+    return ["      - uses: actions/download-artifact@v4", "        continue-on-error: true", "        with:",
+            f"          name: {art}", "          path: /mnt/w/dl",
+            f"      - run: bash \"$CI_SH\" fetch {art} /mnt/w/dl", "        env:",
+            "          GH_TOKEN: ${{ github.token }}"]
+
+
 def _progress(job: str) -> List[str]:
     return _upload(f"log-{job}", "/mnt/w/vt/exp/*.json", cond="always()", days=10, files=True) + [
         "      - if: always()",
@@ -1131,9 +1196,7 @@ def workflow_yaml() -> str:
         if n > 1:
             L.append(f"    if: needs.{prev}.outputs.done == 'false'")
         L += ["    runs-on: ubuntu-latest", "    timeout-minutes: 355", "    outputs:",
-              "      done: ${{ steps.train.outputs.done }}"] + _steps_head("gsv-env train") + [
-            "      - uses: actions/download-artifact@v4", "        with:", f"          name: {art}",
-            "          path: /mnt/w/dl",
+              "      done: ${{ steps.train.outputs.done }}"] + _steps_head("gsv-env train") + _fetch(art) + [
             "      - id: train",
             f"        run: python \"$EXP\" train --variant \"$VARIANT\" --job train-{n} --restore /mnt/w/dl --drop-restored "
             "--pack /mnt/w/pack --since \"$T0\" --budget-min 300"] + \
@@ -1141,8 +1204,7 @@ def workflow_yaml() -> str:
             _upload("models", "/mnt/w/pack/models", cond="steps.train.outputs.done == 'true'", days=10) + \
             _progress(f"train-{n}") + [""]
     trains = ", ".join(f"train-{n}" for n in range(1, N_TRAIN + 1))
-    eval_steps = lambda art: ["      - uses: actions/download-artifact@v4", "        with:", f"          name: {art}",
-                              "          path: /mnt/w/dl"]
+    eval_steps = _fetch
     # 准备打分
     L += ["  warm:", f"    needs: [{trains}]", "    if: ${{ !cancelled() && contains(needs.*.outputs.done, 'true') }}",
           "    runs-on: ubuntu-latest", "    timeout-minutes: 340"] + _steps_head("gsv-env eval") + eval_steps("models") + [
@@ -1188,7 +1250,8 @@ def workflow_yaml() -> str:
 # ============================================================================ 命令行
 def main(argv: Optional[List[str]] = None) -> int:
     ap = argparse.ArgumentParser(description=__doc__, formatter_class=argparse.RawDescriptionHelpFormatter)
-    ap.add_argument("cmd", choices=["prep", "train", "eval", "plan", "report", "progress", "pack", "unpack", "workflow"])
+    ap.add_argument("cmd", choices=["prep", "train", "eval", "plan", "report", "progress", "pack", "unpack", "verify",
+                                    "workflow"])
     ap.add_argument("--work", default="/mnt/w/vt", help="工作文件夹（声音分身的 workspace 和这个实验的记录）")
     ap.add_argument("--gsv", default="", help="GPT-SoVITS 整合包解压出来的文件夹（默认环境变量 GSV 或 /mnt/w/g/GPT-SoVITS-*）")
     ap.add_argument("--sv-dir", default="/mnt/w/sv", help="声纹模型放在哪里")
@@ -1225,6 +1288,13 @@ def main(argv: Optional[List[str]] = None) -> int:
     if a.cmd == "workflow":
         sys.stdout.write(workflow_yaml())
         return 0
+    if a.cmd == "verify":   # ci.sh fetch 用：下载下来的打包状态全不全（0 = 全）
+        parts, _man, problems = verify_pack(Path(a.restore))
+        for p in problems:
+            log(f"不全：{p}")
+        if not problems:
+            log(f"{a.restore}：{len(parts)} 份都在，大小和 sha256 都对")
+        return 1 if problems else 0
     ctx = Ctx(a)
     if a.cmd == "pack":
         pack(ctx, a.kind, Path(a.pack))

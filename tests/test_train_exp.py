@@ -42,6 +42,71 @@ def test_workflow_file_is_generated_by_the_script():
     assert set(trains) <= set(jobs["warm"]["needs"]) and "contains(needs.*.outputs.done, 'true')" in jobs["warm"]["if"]
     assert jobs["eval1"]["strategy"]["matrix"]["shard"] == list(range(exp.R1_SHARDS))
     assert len(exp.round1_specs(list(range(1, 9)), list(range(1, 21)))) == exp.R1_SHARDS   # 默认：一台做一个候选
+    # 下载几 GB 的打包状态以后都要核对全不全、不全就重新下载（11-25 train-4：4 份只下来 3 份，下载那一步却没报错）
+    wf = yaml.safe_load(wf_path.read_text(encoding="utf-8"))
+    assert wf["permissions"] == {"contents": "write", "actions": "read"}   # gh run download 要读 Artifacts
+    for name in trains + ["warm", "eval1", "eval2"]:
+        steps = jobs[name]["steps"]
+        i = next(k for k, s in enumerate(steps) if str(s.get("uses", "")).startswith("actions/download-artifact"))
+        assert steps[i].get("continue-on-error") is True, name
+        art = steps[i]["with"]["name"]
+        assert steps[i + 1]["run"] == f'bash "$CI_SH" fetch {art} /mnt/w/dl', name
+        assert steps[i + 1]["env"]["GH_TOKEN"] == "${{ github.token }}", name
+        assert "--restore /mnt/w/dl" in steps[i + 2]["run"], name
+
+
+def test_verify_pack_catches_missing_or_broken_parts(tmp_path):
+    """11-25 train-4：state-3 打包了 4 份（6.29 GB），下载下来只有 3 份，tar 读到一半「Unexpected EOF」，接力断了。
+    现在打包时记下每一份的名字、字节数、sha256，解开以前先核对：少一份、短了、内容不对都说清楚，不解开。"""
+    exp = _load()
+    src = tmp_path / "dl" / "state"
+    src.mkdir(parents=True)
+    parts = []
+    for i, data in enumerate([b"a" * 10, b"b" * 10, b"c" * 10, b"d" * 3]):
+        p = src / f"state.tar.{i:03d}"
+        p.write_bytes(data)
+        parts.append({"name": p.name, "bytes": len(data), "sha256": exp.sha256(p)})
+    (src / "mtimes.json").write_text(json.dumps({"kind": "state", "files": {}, "parts": parts}), encoding="utf-8")
+    got, man, problems = exp.verify_pack(tmp_path / "dl")
+    assert problems == [] and [p.name for p in got] == [x["name"] for x in parts] and man == src / "mtimes.json"
+    assert exp.main(["verify", "--restore", str(tmp_path / "dl")]) == 0
+
+    (src / "state.tar.003").unlink()                       # 和 train-4 一样：最后一份没下下来
+    _g, _m, problems = exp.verify_pack(src)
+    assert problems and "少了 state.tar.003" in problems[0]
+    assert exp.main(["verify", "--restore", str(src)]) == 1
+    with pytest.raises(SystemExit, match="不全"):
+        exp.unpack(src)
+
+    (src / "state.tar.003").write_bytes(b"d")              # 短了
+    assert "字节" in exp.verify_pack(src)[2][0]
+    (src / "state.tar.003").write_bytes(b"xyz")            # 一样长，内容不对
+    assert "sha256" in exp.verify_pack(src)[2][0]
+    (src / "state.tar.003").write_bytes(b"ddd")
+    (src / "state.tar.004").write_bytes(b"e")              # 多出来一份
+    assert "多出来" in exp.verify_pack(src)[2][0]
+
+    # 以前的打包没有记每一份：只看编号是不是从 000 起连着的
+    (src / "mtimes.json").write_text(json.dumps({"kind": "state", "files": {}}), encoding="utf-8")
+    assert exp.verify_pack(src)[2] == []
+    (src / "state.tar.002").unlink()
+    assert "不连着" in exp.verify_pack(src)[2][0]
+    assert exp.verify_pack(tmp_path / "空的")[2]
+
+
+def test_stop_guard_trusts_this_machines_own_epoch_time():
+    """11-25 train-3：这台机器比前两台慢一倍，音色第 6 轮练了 150 分钟，只剩 136 分钟；按以前几轮的中位数（73 分钟）
+    接着练第 7 轮，136 分钟后到时间被停下，这半轮白练。现在这台机器自己量到的更慢时用它（宁可早停，下一台早开始）。"""
+    exp = _load()
+    hist = {"lora": [5026.0, 5173.4, 4215.2, 4374.5, 4363.0, 9001.2]}   # 11-25 实测的六轮（秒）
+    g = exp.StopGuard(None, None, 0.0, {"lora": 8, "gpt": 20}, hist, 0.0, 1.0)
+    assert g.estimate("lora") == 4374.5                    # 只看中位数：73 分钟（以前的算法）
+    g.local["lora"] = [9001.2]
+    assert g.estimate("lora") == 9001.2                    # 这台机器自己量到 150 分钟
+    assert 1.1 * g.estimate("lora") > 136 * 60             # → 存完第 6 轮就停，不白练第 7 轮
+    g.local["lora"] = [4000.0]
+    assert g.estimate("lora") == 4374.5                    # 这台快：还是按中位数（宁可早停）
+    assert g.estimate("gpt") is None
 
 
 def test_default_variant_matches_the_teachers_8gb_plan():

@@ -1,6 +1,6 @@
 #!/usr/bin/env bash
 # .github/workflows/train-real.yml 各个任务共用的步骤（只在 GitHub 的机器上用）。
-# 用法：bash research/训练实测/ci.sh prep-env | gsv-env train|eval | light-env | commit "说明" 路径...
+# 用法：bash research/训练实测/ci.sh prep-env | gsv-env train|eval | light-env | fetch 名字 文件夹 | commit "说明" 路径...
 set -euo pipefail
 cd "$(dirname "$0")/../.."
 
@@ -65,6 +65,23 @@ case "${1:-}" in
     python -m pip install -U pip wheel
     python -m pip install -e .
     ;;
+  fetch)
+    # 核对上一步打包好的状态下载得全不全（train_exp.py verify：每一份都在、字节数和 sha256 都对）；不全就用 gh 重新下载。
+    # 11-25 train-4：actions/download-artifact 下载 6.3 GB 的 state-3 时没报错，4 份只下来 3 份，tar 读到一半就断了。
+    name="$2"; dir="$3"
+    for i in 0 1 2 3; do
+      if [ "$i" -gt 0 ]; then
+        echo "::warning::$name 下载得不全，第 $i 次重新下载"
+        rm -rf "$dir"; mkdir -p "$dir"
+        if ! gh run download "$GITHUB_RUN_ID" -R "$GITHUB_REPOSITORY" -n "$name" -D "$dir"; then
+          sleep $((i * 30)); continue
+        fi
+      fi
+      python research/训练实测/train_exp.py verify --restore "$dir" && exit 0
+    done
+    echo "::error::$name 重新下载了 3 次还是不全，停下（可以在 GitHub 上「重新运行」这一步）"
+    exit 1
+    ;;
   commit)
     msg="$2"; shift 2
     git config user.name "github-actions[bot]"
@@ -79,7 +96,7 @@ case "${1:-}" in
     echo "::warning::结果没能推送到仓库（Artifacts 里有）"
     ;;
   *)
-    echo "用法：bash research/训练实测/ci.sh prep-env | gsv-env train|eval | light-env | commit \"说明\" 路径..." >&2
+    echo "用法：bash research/训练实测/ci.sh prep-env | gsv-env train|eval | light-env | fetch 名字 文件夹 | commit \"说明\" 路径..." >&2
     exit 2
     ;;
 esac
