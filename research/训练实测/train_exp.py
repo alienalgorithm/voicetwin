@@ -1165,7 +1165,7 @@ def _upload(name: str, path: str, cond: str = "", days: int = 5, files: bool = F
     return out
 
 
-def _fetch(art: str) -> List[str]:
+def _fetch_steps(art: str) -> List[str]:
     """下载上一步打包好的状态（几 GB）并核对是不是全的；不全就用 gh 重新下载（ci.sh fetch）。
     11-25 train-4：actions/download-artifact 下载 6.3 GB 的 state-3 时没报错、也没写「下载完了」，4 份只下来 3 份。"""
     return ["      - uses: actions/download-artifact@v4", "        continue-on-error: true", "        with:",
@@ -1196,7 +1196,7 @@ def workflow_yaml() -> str:
         if n > 1:
             L.append(f"    if: needs.{prev}.outputs.done == 'false'")
         L += ["    runs-on: ubuntu-latest", "    timeout-minutes: 355", "    outputs:",
-              "      done: ${{ steps.train.outputs.done }}"] + _steps_head("gsv-env train") + _fetch(art) + [
+              "      done: ${{ steps.train.outputs.done }}"] + _steps_head("gsv-env train") + _fetch_steps(art) + [
             "      - id: train",
             f"        run: python \"$EXP\" train --variant \"$VARIANT\" --job train-{n} --restore /mnt/w/dl --drop-restored "
             "--pack /mnt/w/pack --since \"$T0\" --budget-min 300"] + \
@@ -1204,7 +1204,7 @@ def workflow_yaml() -> str:
             _upload("models", "/mnt/w/pack/models", cond="steps.train.outputs.done == 'true'", days=10) + \
             _progress(f"train-{n}") + [""]
     trains = ", ".join(f"train-{n}" for n in range(1, N_TRAIN + 1))
-    eval_steps = _fetch
+    eval_steps = _fetch_steps
     # 准备打分
     L += ["  warm:", f"    needs: [{trains}]", "    if: ${{ !cancelled() && contains(needs.*.outputs.done, 'true') }}",
           "    runs-on: ubuntu-latest", "    timeout-minutes: 340"] + _steps_head("gsv-env eval") + eval_steps("models") + [

@@ -94,6 +94,16 @@ def test_verify_pack_catches_missing_or_broken_parts(tmp_path):
     assert exp.verify_pack(tmp_path / "空的")[2]
 
 
+def test_download_helper_is_not_shadowed():
+    """12-11：生成工作流下载步骤的函数也叫 `_fetch`，盖掉了下载录音的 `_fetch(url, dst)`，prep 一开始就 TypeError。
+    （整套流程的测试用 --texts、不下载录音，抓不到，所以单独核对。）"""
+    import inspect
+
+    exp = _load()
+    assert list(inspect.signature(exp._fetch).parameters) == ["url", "dst"]
+    assert list(inspect.signature(exp._fetch_steps).parameters) == ["art"]
+
+
 def test_stop_guard_trusts_this_machines_own_epoch_time():
     """11-25 train-3：这台机器比前两台慢一倍，音色第 6 轮练了 150 分钟，只剩 136 分钟；按以前几轮的中位数（73 分钟）
     接着练第 7 轮，136 分钟后到时间被停下，这半轮白练。现在这台机器自己量到的更慢时用它（宁可早停，下一台早开始）。"""
