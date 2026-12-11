@@ -1,0 +1,600 @@
+"""在 GitHub 的机器上用老师训练好的声音生成讲课音频（老师 2026-12-11：自己电脑上什么都不装，只在 GitHub 上生成；
+训练好的模型可以公开放，不用加密）。
+
+两个工作流（都由本脚本的 workflow 子命令生成，不要手改）：
+  .github/workflows/voice-publish.yml  训练实测（train-real.yml）做完以后跑一次：下载它打包好的模型（models-warm），
+                                       按实测排名第 1 的设置选好模型，做成一个只含生成要用的东西的「声音包」，
+                                       发布到 GitHub 的 Release（voice-model-<n>，带 sha256 清单）。
+                                       触发：把 train-real 那一次运行的编号写进 声音模型/发布.txt 并提交。
+  .github/workflows/narrate.yml        把讲稿放进 讲稿/（txt / md / docx / srt）并提交：
+                                       plan（用程序自己的讲稿解析切句、分给几台机器）→ synth1（几台同时生成，各自做分到的句子，
+                                       结果就是程序自己的逐句缓存 cache/segments）→ plan2 + synth2（第一轮时间不够没做完的句子再分一次）
+                                       → assemble（把各台的缓存合在一起，调用和网页、命令行一样的 run_narrate：每句都是生成好的，
+                                       只做整篇再挑一遍、停顿、绝对静音、音量、两个版本、字幕和报告）→ 发布成 Release，
+                                       再把中文的结果小结提交到 生成结果/。
+
+为什么分句以后合起来和一台机器从头做的结果一样：每句的缓存键（engine.py 的 _plan_identical：模型文件、文字、参考录音库的指纹、
+怎么找的设置、每句至少 / 最多试几个、语速、种子……）只和「声音包 + 设置 + 这一句在整篇里的位置」有关；每台机器都还原同一个
+声音包（同样的绝对路径、文件修改时间精确到纳秒）、用同样的设置、解析同一份讲稿（整篇，不是只解析自己的几句），所以算出来的键
+一模一样；种子也只和句子编号有关（search.py：base_seed + 第几句 × 7919）。合的时候还逐句核对各台机器记下的键和这台算出来的
+键一样（不一样就停下说清楚，不会悄悄重新生成）。
+
+子命令：publish-request / fetch-run / publish / release-pack（发布声音包）；plan / synth / leftover / assemble / release
+（生成讲课音频）；restore / check（还原声音包、检查能不能直接用）；workflow（打印工作流）。
+本机检查（不用真的 GPT-SoVITS）见 tests/test_gh_gen.py。
+"""
+
+from __future__ import annotations
+
+import argparse
+import hashlib
+import importlib.util
+import io
+import json
+import os
+import re
+import shutil
+import statistics
+import subprocess
+import sys
+import tarfile
+import threading
+import time
+import traceback
+from pathlib import Path
+from typing import Any, Dict, Iterable, List, Optional, Sequence, Tuple
+
+HERE = Path(__file__).resolve().parent
+ROOT = HERE.parents[1]
+if str(ROOT) not in sys.path:
+    sys.path.insert(0, str(ROOT))
+
+VOICE = "老师"
+SCRIPTS_DIR = "讲稿"
+RESULTS_DIR = "生成结果"
+MODEL_DIR = "声音模型"
+PUBLISH_FILE = f"{MODEL_DIR}/发布.txt"
+CURRENT_FILE = f"{MODEL_DIR}/当前模型.json"
+SETTINGS_FILE = HERE / "设置.yaml"
+#: 讲稿/ 里这些文件不是讲稿（说明文字）
+IGNORED_SCRIPTS = ("说明.md", "README.md", "readme.md")
+
+# 声音包
+PACK_JSON = "voice-pack.json"
+PART_PREFIX = "voice.tar."
+PART_BYTES = 1_900_000_000          # GitHub 的 Release 每个文件最大 2 GiB
+TAG_PREFIX = "voice-model-"
+PACK_FORMAT = 1
+#: 声音文件夹里生成用不到、不放进声音包的（相对于 workspace/<声音>/）：逐句缓存、临时文件、挑模型的缓存、输出、日志、
+#: 导出给训练用的列表、引擎的工作文件夹（tts_infer.yaml 每次启动时重写）
+WS_EXCLUDE_DIRS = ("cache/segments", "cache/tmp", "cache/select", "cache/select_deep", "outputs", "logs", "exports", "models")
+WS_EXCLUDE_SUFFIX = (".bad", ".part")
+WS_EXCLUDE_PREFIX = ("transcripts_备份_",)
+
+# GitHub 上的位置（和训练实测 train_exp.py 一样，生成时每台机器都一样：缓存键里有模型文件的绝对路径）
+GH_WORK = "/mnt/w/vt"
+GH_SV = "/mnt/w/sv"
+
+DEFAULT_SETTINGS = {"max_candidates": 8, "min_candidates": 4, "max_jobs": 20, "synth_budget_min": 300}
+SETTING_NAMES = {"每句最多试几个版本": "max_candidates", "每句至少试几个版本": "min_candidates",
+                 "最多同时用几台机器": "max_jobs", "每台机器最多用多少分钟": "synth_budget_min"}
+#: 程序「一模一样」按显卡分的几档（GitHub 的机器没有显卡，是 none；几档都写上，免得哪天认成别的档）
+TIERS = ("high", "mid", "low", "none")
+
+
+def log(msg: str) -> None:
+    print(time.strftime("%H:%M:%S"), msg, flush=True)
+
+
+def gh_output(key: str, value: str) -> None:
+    path = os.environ.get("GITHUB_OUTPUT")
+    if path:
+        with open(path, "a", encoding="utf-8") as f:
+            f.write(f"{key}={value}\n")
+    log(f"输出 {key}={value}")
+
+
+def read_json(path: Path, default: Any = None) -> Any:
+    try:
+        return json.loads(Path(path).read_text(encoding="utf-8"))
+    except (OSError, ValueError):
+        return default
+
+
+def write_json(path: Path, data: Any) -> None:
+    path = Path(path)
+    path.parent.mkdir(parents=True, exist_ok=True)
+    tmp = path.with_name(path.name + ".tmp")
+    tmp.write_text(json.dumps(data, ensure_ascii=False, indent=1, default=str), encoding="utf-8")
+    os.replace(tmp, path)
+
+
+def file_sha256(p: Path) -> str:
+    h = hashlib.sha256()
+    with open(p, "rb") as f:
+        for b in iter(lambda: f.read(1 << 20), b""):
+            h.update(b)
+    return h.hexdigest()
+
+
+_TE = None
+
+
+def train_exp() -> Any:
+    """训练实测的脚本（只读着用：打包格式、核对、还原、候选的写法；不改它——改了会让 2 天的训练从头开始）。"""
+    global _TE
+    if _TE is None:
+        spec = importlib.util.spec_from_file_location("train_exp_for_gh", ROOT / "research" / "训练实测" / "train_exp.py")
+        mod = importlib.util.module_from_spec(spec)
+        spec.loader.exec_module(mod)
+        _TE = mod
+    return _TE
+
+
+# ============================================================================ 设置
+def load_settings(path: Optional[Path] = None) -> Dict[str, Any]:
+    """research/GitHub生成/设置.yaml（中文的名字）→ 内部的设置。没写、写错的用默认值。"""
+    import yaml
+
+    out = dict(DEFAULT_SETTINGS)
+    p = Path(path) if path else SETTINGS_FILE
+    try:
+        data = yaml.safe_load(p.read_text(encoding="utf-8")) or {}
+    except (OSError, ValueError, yaml.YAMLError):
+        data = {}
+    for zh, key in SETTING_NAMES.items():
+        try:
+            v = int(data.get(zh)) if data.get(zh) is not None else None
+        except (TypeError, ValueError):
+            v = None
+        if v is not None and v > 0:
+            out[key] = v
+    out["max_jobs"] = min(int(out["max_jobs"]), 20)       # 免费账号最多同时 20 台
+    out["synth_budget_min"] = min(int(out["synth_budget_min"]), 330)
+    out["min_candidates"] = min(int(out["min_candidates"]), int(out["max_candidates"]))
+    return out
+
+
+def job_cfg(ws: Path, gsv: Optional[Path], sv: Path, pack: Dict[str, Any], settings: Dict[str, Any],
+            port: int = 9880) -> Any:
+    """生成用的设置：和训练实测一样的整合包设置 + 选定的 cfg_rate + 「一模一样」每句至少 / 最多试几个（GitHub 的机器
+    没有显卡，按设置.yaml）。每台机器都用这同一份（缓存键里有这些设置）。"""
+    from voicetwin.config import deep_merge, load_config
+
+    cfg_rate = pack.get("cfg_rate")
+    gcfg = {"root": str(gsv) if gsv else "", "python": sys.executable, "port": int(port), "is_half": False,
+            "startup_timeout": 900, "version": str(pack.get("version") or "v5dev"),
+            "infer": {"cfg_rate": "auto" if cfg_rate is None else float(cfg_rate)}}
+    over = {"workspace": str(ws), "backend": "gptsovits",
+            "prepare": {"asr": {"engine": "none"}, "proofcheck": "off"},
+            "similarity": {"model_dir": str(sv)},
+            "backends": {"gptsovits": gcfg},
+            "synth": {"quality": "identical", "tiers": {"identical": {
+                "max_candidates": {t: int(settings["max_candidates"]) for t in TIERS},
+                "min_candidates": {t: int(settings["min_candidates"]) for t in TIERS}}}}}
+    extra = pack.get("extra_config") or {}
+    if extra:
+        over = deep_merge(over, extra)
+    return load_config(overrides=over, user_config=False)
+
+
+def open_voice(cfg: Any) -> Tuple[Any, Any]:
+    from voicetwin import workflows as wf
+    from voicetwin.backends.base import get_backend
+
+    project = wf.open_project(cfg, VOICE, must_exist=True)
+    return project, get_backend("gptsovits", cfg, project)
+
+
+def release_logs() -> None:
+    """关掉写进声音文件夹 logs/ 的日志文件（Windows 上开着的文件所在的文件夹挪不走、删不掉）。下次打开声音时会重新打开。"""
+    import logging
+
+    from voicetwin.utils import log as vlog
+
+    logger = logging.getLogger("voicetwin")
+    for h in list(logger.handlers):
+        if getattr(h, "_voicetwin_logs_dir", None) is not None:
+            logger.removeHandler(h)
+            try:
+                h.close()
+            except Exception:  # noqa: BLE001
+                pass
+    if hasattr(vlog._tls, "logs_dir"):
+        del vlog._tls.logs_dir
+
+
+def split_jobs(costs: Sequence[float], max_jobs: int) -> List[int]:
+    """几份讲稿一起分机器：每份至少 1 台，其余按长短（最大余数法）分，总数不超过 max_jobs（份数比机器还多时每份 1 台）。"""
+    n = len(costs)
+    if n == 0:
+        return []
+    if n >= max_jobs:
+        return [1] * n
+    total = float(sum(costs)) or 1.0
+    want = [float(c) / total * max_jobs for c in costs]
+    alloc = [1] * n
+    for _ in range(max_jobs - n):
+        k = max(range(n), key=lambda i: (want[i] - alloc[i], -i))
+        alloc[k] += 1
+    return alloc
+
+
+# ============================================================================ 声音包：打包 / 核对 / 还原
+class _SplitWriter(io.RawIOBase):
+    """一直往后写，满了 limit 字节换下一个文件（voice.tar.000、001……）。"""
+
+    def __init__(self, folder: Path, prefix: str, limit: int):
+        super().__init__()
+        self.folder, self.prefix, self.limit = Path(folder), prefix, int(limit)
+        self.parts: List[Path] = []
+        self._fh: Optional[Any] = None
+        self._left = 0
+
+    def writable(self) -> bool:
+        return True
+
+    def _roll(self) -> None:
+        if self._fh is not None:
+            self._fh.close()
+        p = self.folder / f"{self.prefix}{len(self.parts):03d}"
+        self.parts.append(p)
+        self._fh = open(p, "wb")
+        self._left = self.limit
+
+    def write(self, b: Any) -> int:
+        data = memoryview(b).cast("B")
+        n = len(data)
+        pos = 0
+        while pos < n:
+            if self._fh is None or self._left <= 0:
+                self._roll()
+            k = min(self._left, n - pos)
+            self._fh.write(data[pos:pos + k])
+            self._left -= k
+            pos += k
+        return n
+
+    def close(self) -> None:
+        if self._fh is not None:
+            self._fh.close()
+            self._fh = None
+        super().close()
+
+
+class _ConcatReader(io.RawIOBase):
+    """把几个文件按顺序接起来读（还原时 tar 一份接一份地读，不用先拼成一个大文件）。"""
+
+    def __init__(self, paths: Sequence[Path]):
+        super().__init__()
+        self.paths = list(paths)
+        self._i = 0
+        self._fh: Optional[Any] = None
+
+    def readable(self) -> bool:
+        return True
+
+    def readinto(self, b: Any) -> int:
+        while self._i < len(self.paths):
+            if self._fh is None:
+                self._fh = open(self.paths[self._i], "rb")
+            n = self._fh.readinto(b)
+            if n:
+                return n
+            self._fh.close()
+            self._fh = None
+            self._i += 1
+        return 0
+
+    def close(self) -> None:
+        if self._fh is not None:
+            self._fh.close()
+            self._fh = None
+        super().close()
+
+
+def _excluded(rel: str) -> bool:
+    if any(rel == d or rel.startswith(d + "/") for d in WS_EXCLUDE_DIRS):
+        return True
+    name = rel.rsplit("/", 1)[-1]
+    return name.endswith(WS_EXCLUDE_SUFFIX) or name.startswith(WS_EXCLUDE_PREFIX) or ".tmp" in name
+
+
+def pack_entries(ws_voice: Path, gsv: Optional[Path], model_files: Sequence[Path], sv: Optional[Path]) -> List[Tuple[str, Path]]:
+    """声音包里放什么：[(包里的名字, 文件)]。名字的第一段说明还原到哪里：ws/（声音文件夹）、gsv/（整合包里的模型文件）、
+    sv/（声纹模型）。
+
+    声音文件夹几乎整个放进去：生成时程序会核对好几样东西的指纹，指纹对不上就会重新整理 / 重新量，而且是在每台机器上各做一遍：
+    - 说话习惯（twin_profile.json）的指纹里有 raw/ 下每个原始录音的「大小 + 修改时间」（twin_profile.twin_signature）；
+    - 参考录音库（refs_bank.json）的指纹里有每个能当参考的片段（clips/）的「大小 + 修改时间」（references.eligible_signature），
+      库里的参考录音第一次用到时才从片段里截出来（references.bank_wav）；
+    - 声纹校准（speaker_calibration.json）、平均声纹按片段 id 记。
+    所以 raw/、clips/ 要原样带上（修改时间还原到纳秒）。只去掉生成用不到的（WS_EXCLUDE_DIRS 等）。"""
+    out: List[Tuple[str, Path]] = []
+    ws_voice = Path(ws_voice)
+    for dp, dn, fn in os.walk(ws_voice):
+        dn.sort()
+        for f in sorted(fn):
+            p = Path(dp) / f
+            rel = p.relative_to(ws_voice).as_posix()
+            if not _excluded(rel):
+                out.append((f"ws/{rel}", p))
+    for m in model_files:
+        m = Path(m)
+        if gsv is None:
+            raise SystemExit("不知道整合包在哪里，模型文件放不进声音包")
+        out.append((f"gsv/{m.resolve().relative_to(Path(gsv).resolve()).as_posix()}", m))
+    if sv is not None and Path(sv).is_dir():
+        for dp, dn, fn in os.walk(sv):
+            dn.sort()
+            for f in sorted(fn):
+                p = Path(dp) / f
+                out.append((f"sv/{p.relative_to(sv).as_posix()}", p))
+    return out
+
+
+def build_pack(entries: Sequence[Tuple[str, Path]], out: Path, meta: Dict[str, Any], part_bytes: int = PART_BYTES) -> Dict[str, Any]:
+    """tar（PAX）切成不超过 part_bytes 的几份 voice.tar.NNN，另外写 voice-pack.json：每个文件的修改时间（纳秒）和大小、
+    每一份的名字、字节数、sha256（下载以后先核对，11-25 train-4 那种下载不全的情况能查出来）、选定的模型和设置。"""
+    t0 = time.time()
+    out = Path(out)
+    if out.exists():
+        shutil.rmtree(out)
+    out.mkdir(parents=True)
+    files: Dict[str, List[int]] = {}
+    w = _SplitWriter(out, PART_PREFIX, part_bytes)
+    with tarfile.open(fileobj=w, mode="w|", format=tarfile.PAX_FORMAT) as tf:
+        for name, p in entries:
+            st = p.stat()
+            files[name] = [st.st_mtime_ns, st.st_size]
+            ti = tarfile.TarInfo(name)
+            ti.size = st.st_size
+            ti.mtime = st.st_mtime
+            ti.mode = 0o644
+            with open(p, "rb") as fh:
+                tf.addfile(ti, fh)
+    w.close()
+    parts = [{"name": p.name, "bytes": p.stat().st_size, "sha256": file_sha256(p)} for p in w.parts]
+    manifest = dict(meta, format=PACK_FORMAT, made=time.strftime("%Y-%m-%d %H:%M:%S"), files=files, parts=parts,
+                    bytes=sum(x["bytes"] for x in parts))
+    write_json(out / PACK_JSON, manifest)
+    (out / "SHA256SUMS.txt").write_text("".join(f"{x['sha256']}  {x['name']}\n" for x in parts), encoding="utf-8")
+    log(f"声音包：{len(files)} 个文件，{manifest['bytes'] / 1e9:.2f} GB，{len(parts)} 份，{time.time() - t0:.0f} 秒")
+    return manifest
+
+
+def check_parts(folder: Path, check_sha: bool = True) -> Tuple[Dict[str, Any], List[Path], List[str]]:
+    """下载下来的声音包全不全：(voice-pack.json, 按顺序的每一份, 问题)。问题是空的才能还原。"""
+    folder = Path(folder)
+    man_path = next(iter(sorted(folder.rglob(PACK_JSON))), None)
+    man = read_json(man_path, None) if man_path else None
+    if not isinstance(man, dict) or not man.get("parts"):
+        return {}, [], [f"{folder} 里没有 {PACK_JSON}（声音包的清单）"]
+    found = {p.name: p for p in folder.rglob(PART_PREFIX + "*")}
+    parts, problems = [], []
+    for w in man["parts"]:
+        p = found.get(w["name"])
+        if p is None:
+            problems.append(f"少了 {w['name']}（一共 {len(man['parts'])} 份）")
+            continue
+        parts.append(p)
+        if p.stat().st_size != int(w["bytes"]):
+            problems.append(f"{w['name']}：{p.stat().st_size} 字节，清单上是 {w['bytes']} 字节")
+        elif check_sha and file_sha256(p) != w["sha256"]:
+            problems.append(f"{w['name']}：sha256 和清单上的不一样")
+    extra = sorted(set(found) - {w["name"] for w in man["parts"]})
+    if extra:
+        problems.append(f"多出来的：{'、'.join(extra)}")
+    return man, parts, problems
+
+
+def restore_pack(folder: Path, roots: Dict[str, Path]) -> Dict[str, Any]:
+    """还原声音包：先核对每一份，再一份接一份地解开（每个文件放到 roots[第一段名字] 下面），修改时间按纳秒改回去，核对大小。
+    roots：{"ws": workspace/<声音>, "gsv": 整合包, "sv": 声纹模型文件夹}。"""
+    t0 = time.time()
+    man, parts, problems = check_parts(folder)
+    if problems:
+        raise SystemExit("声音包下载得不全，不能还原：\n" + "\n".join(problems))
+    roots = {k: Path(v) for k, v in roots.items() if v}
+    reader = io.BufferedReader(_ConcatReader(parts), buffer_size=1 << 20)
+    n = 0
+    with tarfile.open(fileobj=reader, mode="r|") as tf:
+        for m in tf:
+            role, _, rel = m.name.partition("/")
+            if role not in roots:
+                raise SystemExit(f"声音包里的 {m.name} 不知道放到哪里（没有给 {role} 的位置）")
+            if not rel or rel.startswith("/") or any(x in ("..", "") for x in rel.split("/")) or ":" in rel.split("/")[0]:
+                raise SystemExit(f"声音包里有不对的文件名：{m.name}")
+            dst = roots[role].joinpath(*rel.split("/"))
+            if m.isdir():
+                dst.mkdir(parents=True, exist_ok=True)
+                continue
+            if not m.isfile():
+                continue
+            dst.parent.mkdir(parents=True, exist_ok=True)
+            src = tf.extractfile(m)
+            tmp = dst.with_name(dst.name + ".part")
+            with open(tmp, "wb") as fo:
+                shutil.copyfileobj(src, fo, 1 << 20)
+            os.replace(tmp, dst)
+            n += 1
+    reader.close()
+    bad = []
+    for name, (ns, size) in (man.get("files") or {}).items():
+        role, _, rel = name.partition("/")
+        p = roots[role].joinpath(*rel.split("/"))
+        try:
+            if p.stat().st_size != size:
+                bad.append(f"{name}：大小 {p.stat().st_size} ≠ {size}")
+            os.utime(p, ns=(ns, ns))
+        except OSError as exc:
+            bad.append(f"{name}：{exc}")
+    if bad:
+        raise SystemExit("还原出来的文件不对：\n" + "\n".join(bad[:20]))
+    log(f"还原声音包：{n} 个文件（{man.get('made')} 打包），{time.time() - t0:.0f} 秒")
+    return man
+
+
+# ============================================================================ 检查：还原以后能不能直接生成
+def check_ready(cfg: Any, project: Any, backend: Any, judge: Any = None) -> List[str]:
+    """还原的声音包能不能直接用来生成，不会在每台机器上各自重新整理 / 重新量 / 重新校准（那样又慢、各台的缓存键又会不一样）。
+    只读、不改任何文件。返回问题（中文），空的就是可以。"""
+    from voicetwin.data.references import eligible_signature, load_reference_bank
+    from voicetwin.style.twin_profile import _kept, load_twin_profile, twin_signature
+    from voicetwin.synth import select as SEL
+
+    problems: List[str] = []
+    missing = backend.missing_model_files()
+    sel = backend.selected_checkpoint()
+    if not sel:
+        problems.append("models.json 里没有选定的模型")
+    if missing:
+        problems.append(f"找不到选定的模型文件：{'、'.join(missing)}")
+    if sel and SEL.identical_stale(project, backend):
+        problems.append("models.json 里「一模一样」的设置和选定的模型对不上（生成前会用没参加训练的录音重新做一次小校准，"
+                        "在处理器上要十几个小时）")
+    records = project.load_manifest()
+    kept = sorted(_kept(records), key=lambda r: str(r["id"]))
+    prof = load_twin_profile(project)
+    if not prof or prof.get("signature") != twin_signature(project, kept):
+        problems.append("说话习惯（twin_profile.json）和素材的指纹对不上（会重新量一遍：要用原始录音和全部片段）")
+    bank = load_reference_bank(project)
+    if bank is None:
+        problems.append("没有参考录音库（refs_bank.json）")
+    elif bank.get("eligible_sig") != eligible_signature(project, records):
+        problems.append("参考录音库和片段的指纹对不上（会重新整理参考录音库）")
+    elif judge is not None and getattr(judge, "available", False):
+        models = sorted(judge.models)
+        try:
+            jsig = str(judge.signature())
+        except Exception:  # noqa: BLE001
+            jsig = ""
+        if sorted(bank.get("judge_models") or []) != models or str(bank.get("judge_sig") or "") != jsig:
+            problems.append("参考录音库是用别的声纹模型整理的（会重新整理参考录音库）")
+    return problems
+
+
+def make_narrator(cls: Any, cfg: Any, project: Any, backend: Any, progress: Any = None) -> Any:
+    """和 workflows.run_narrate 一模一样的参数建 Narrator（网页「生成」、命令行 narrate 都走 run_narrate）。"""
+    return cls(cfg, project, backend, quality=None, candidates=None, speed=None, reference="", asr_check=None,
+               progress=progress, variants=None, beautify=None)
+
+
+def prepare_plans(narrator: Any, segments: List[Any]) -> List[Any]:
+    """和 Narrator.synthesize_all 开头一模一样的准备（段落开头是哪几句、「一模一样」的准备、参考录音库），再算每句的计划
+    （缓存键、留下的版本放在哪）。tests/test_gh_gen.py 核对它算出来的键和真的生成时 synthesize_all 用的一样。"""
+    narrator._redo_set = set()
+    narrator._para_first = {s.index for k, s in enumerate(segments) if k == 0 or segments[k - 1].paragraph != s.paragraph}
+    narrator._prepare_identical()
+    narrator._identical = narrator._load_identical(report=True, quiet=True)
+    configure = getattr(narrator._scorer, "configure", None)
+    if callable(configure):
+        configure(twin=narrator._identical.get("twin"), rank_weights=narrator._identical.get("weights"))
+    return [narrator._plan(s) for s in segments]
+
+
+def sentence_status(narrator: Any, plans: List[Any]) -> List[str]:
+    """每句现在的情况：ready（生成好了）、rerank（只要从留下的版本里重新挑，只用处理器）、unchecked（生成好了，但当时没做成
+    识别校验：识别校验能用时程序会重新生成这一句）、missing（还没生成）。"""
+    out = []
+    for p in plans:
+        if p.cached:
+            meta = read_json(p.meta_path, {}) or {}
+            out.append("unchecked" if meta.get("asr_checked") is False else "ready")
+        elif narrator._has_stored(p):
+            out.append("rerank")
+        else:
+            out.append("missing")
+    return out
+
+
+def plan_files(cache_dir: Path, plan: Any) -> List[Path]:
+    """一句话在程序缓存里的全部文件（都在 cache/segments 下面）：这句的声音和记录、去杂音版本、留下来的几个版本（.cands）。"""
+    from voicetwin.synth.search import store_dir
+
+    out = [p for p in (plan.wav_path, plan.meta_path) if p.exists()]
+    out += sorted(plan.wav_path.parent.glob(plan.wav_path.stem + ".dn*.wav"))
+    if plan.pool_key:
+        d = store_dir(cache_dir, plan.pool_key)
+        if d.is_dir():
+            out += sorted(f for f in d.rglob("*") if f.is_file())
+    return out
+
+
+def copy_cache_tree(src_segments: Path, dst_segments: Path, overwrite: bool = False) -> int:
+    """把一份逐句缓存（segments/…）合进另一份。返回复制了几个文件。"""
+    n = 0
+    src_segments = Path(src_segments)
+    if not src_segments.is_dir():
+        return 0
+    for p in src_segments.rglob("*"):
+        if not p.is_file() or p.name.endswith((".tmp", ".part")):
+            continue
+        dst = Path(dst_segments) / p.relative_to(src_segments)
+        if dst.exists() and not overwrite:
+            continue
+        dst.parent.mkdir(parents=True, exist_ok=True)
+        shutil.copy2(p, dst)
+        n += 1
+    return n
+
+
+# ============================================================================ 讲稿：切句、分给几台机器
+def script_cost(text: str) -> float:
+    """一句话大概要多久（只用来分配，越长越久）：音节数 + 5。"""
+    from voicetwin.utils.textutil import syllable_count
+
+    return float(syllable_count(text)) + 5.0
+
+
+def assign_shards(texts: Sequence[str], n_jobs: int) -> List[List[int]]:
+    """句子分给几台机器：一样的句子放在同一台（缓存键一样，第二次直接用第一次的，不重复生成）；按长短从长到短，每次给
+    现在最空的那台（总的长短尽量平均）。每台里按句子顺序排。"""
+    groups: Dict[str, List[int]] = {}
+    for i, t in enumerate(texts):
+        groups.setdefault(t, []).append(i)
+    n = max(1, min(int(n_jobs), len(groups)))
+    load = [0.0] * n
+    shards: List[List[int]] = [[] for _ in range(n)]
+    for t, idx in sorted(groups.items(), key=lambda kv: (-script_cost(kv[0]), kv[1][0])):
+        k = min(range(n), key=lambda j: (load[j], j))
+        shards[k] += idx
+        load[k] += script_cost(t)
+    return [sorted(s) for s in shards if s]
+
+
+def changed_scripts(before: str = "", after: str = "", explicit: str = "") -> List[str]:
+    """这次要生成哪些讲稿（相对于仓库根目录）：手动运行时写的文件名；推送时这次新加 / 改过的 讲稿/ 里的文件
+    （git 里的中文文件名要 core.quotepath=false，不然是 \\350\\256\\262 这样的转义）；第一次推送这个分支时是全部。"""
+    from voicetwin.synth.script import SCRIPT_EXTS
+
+    base = ROOT / SCRIPTS_DIR
+    names: List[str] = []
+    if explicit.strip():
+        for x in re.split(r"[,，\n]+", explicit):
+            x = x.strip()
+            if x:
+                names.append(x if x.startswith(SCRIPTS_DIR + "/") else f"{SCRIPTS_DIR}/{x}")
+    elif before and after and set(before) != {"0"}:
+        out = subprocess.run(["git", "-c", "core.quotepath=false", "diff", "--name-only", "-z", "--diff-filter=AMR",
+                              before, after, "--", SCRIPTS_DIR], cwd=str(ROOT), capture_output=True)
+        if out.returncode == 0:
+            names = [x for x in out.stdout.decode("utf-8", "replace").split("\0") if x]
+        else:
+            log(f"git diff 没成功（{out.stderr.decode('utf-8', 'replace')[:300]}），按 讲稿/ 里的全部文件")
+            names = [p.relative_to(ROOT).as_posix() for p in sorted(base.rglob("*")) if p.is_file()]
+    else:
+        names = [p.relative_to(ROOT).as_posix() for p in sorted(base.rglob("*")) if p.is_file()] if base.is_dir() else []
+    keep = []
+    for n in dict.fromkeys(names):
+        p = ROOT / n
+        if p.is_file() and p.suffix.lower() in SCRIPT_EXTS and p.name not in IGNORED_SCRIPTS:
+            keep.append(n)
+    return keep
+
+
+def parse_with_pack(pack: Dict[str, Any], settings: Dict[str, Any], script: Path, tmp: Path) -> List[Any]:
+    """用程序自己的讲稿解析切句（和生成时 Narrator._segments 一样：同一个读音词典 lexicon.txt、同样的设置）。
+    这一步只要声音包的清单（里面有读音词典），不用下载整个声音包。"""
+    from voicetwin.project import Project
+    from voicetwin.synth.engine import parse_for_narration
