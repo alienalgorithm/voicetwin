@@ -24,9 +24,11 @@ on:
 
 permissions:
   contents: write
+  actions: read
 
 # 一次要跑一两天。只有改了这三个文件才会触发（别的推送不会）；触发了就是有意从头再练：新的一次取消正在跑的
 # （11-24：训练用的文字处理改了——英文后面的「，」「、」不再被丢掉——要用新代码重练）
+# （12-11：11-25 那次练到音色第 6 轮时 train-4 下载得不全、接力断了，存的进度也已经过期，修好下载核对以后从头再练）
 concurrency:
   group: train-real-${{ github.ref }}
   cancel-in-progress: true
@@ -82,9 +84,13 @@ jobs:
           python-version: "3.12"
       - run: bash "$CI_SH" gsv-env train
       - uses: actions/download-artifact@v4
+        continue-on-error: true
         with:
           name: prep
           path: /mnt/w/dl
+      - run: bash "$CI_SH" fetch prep /mnt/w/dl
+        env:
+          GH_TOKEN: ${{ github.token }}
       - id: train
         run: python "$EXP" train --variant "$VARIANT" --job train-1 --restore /mnt/w/dl --drop-restored --pack /mnt/w/pack --since "$T0" --budget-min 300
       - uses: actions/upload-artifact@v4
@@ -131,9 +137,13 @@ jobs:
           python-version: "3.12"
       - run: bash "$CI_SH" gsv-env train
       - uses: actions/download-artifact@v4
+        continue-on-error: true
         with:
           name: state-1
           path: /mnt/w/dl
+      - run: bash "$CI_SH" fetch state-1 /mnt/w/dl
+        env:
+          GH_TOKEN: ${{ github.token }}
       - id: train
         run: python "$EXP" train --variant "$VARIANT" --job train-2 --restore /mnt/w/dl --drop-restored --pack /mnt/w/pack --since "$T0" --budget-min 300
       - uses: actions/upload-artifact@v4
@@ -180,9 +190,13 @@ jobs:
           python-version: "3.12"
       - run: bash "$CI_SH" gsv-env train
       - uses: actions/download-artifact@v4
+        continue-on-error: true
         with:
           name: state-2
           path: /mnt/w/dl
+      - run: bash "$CI_SH" fetch state-2 /mnt/w/dl
+        env:
+          GH_TOKEN: ${{ github.token }}
       - id: train
         run: python "$EXP" train --variant "$VARIANT" --job train-3 --restore /mnt/w/dl --drop-restored --pack /mnt/w/pack --since "$T0" --budget-min 300
       - uses: actions/upload-artifact@v4
@@ -229,9 +243,13 @@ jobs:
           python-version: "3.12"
       - run: bash "$CI_SH" gsv-env train
       - uses: actions/download-artifact@v4
+        continue-on-error: true
         with:
           name: state-3
           path: /mnt/w/dl
+      - run: bash "$CI_SH" fetch state-3 /mnt/w/dl
+        env:
+          GH_TOKEN: ${{ github.token }}
       - id: train
         run: python "$EXP" train --variant "$VARIANT" --job train-4 --restore /mnt/w/dl --drop-restored --pack /mnt/w/pack --since "$T0" --budget-min 300
       - uses: actions/upload-artifact@v4
@@ -278,9 +296,13 @@ jobs:
           python-version: "3.12"
       - run: bash "$CI_SH" gsv-env train
       - uses: actions/download-artifact@v4
+        continue-on-error: true
         with:
           name: state-4
           path: /mnt/w/dl
+      - run: bash "$CI_SH" fetch state-4 /mnt/w/dl
+        env:
+          GH_TOKEN: ${{ github.token }}
       - id: train
         run: python "$EXP" train --variant "$VARIANT" --job train-5 --restore /mnt/w/dl --drop-restored --pack /mnt/w/pack --since "$T0" --budget-min 300
       - uses: actions/upload-artifact@v4
@@ -327,9 +349,13 @@ jobs:
           python-version: "3.12"
       - run: bash "$CI_SH" gsv-env train
       - uses: actions/download-artifact@v4
+        continue-on-error: true
         with:
           name: state-5
           path: /mnt/w/dl
+      - run: bash "$CI_SH" fetch state-5 /mnt/w/dl
+        env:
+          GH_TOKEN: ${{ github.token }}
       - id: train
         run: python "$EXP" train --variant "$VARIANT" --job train-6 --restore /mnt/w/dl --drop-restored --pack /mnt/w/pack --since "$T0" --budget-min 300
       - uses: actions/upload-artifact@v4
@@ -376,9 +402,13 @@ jobs:
           python-version: "3.12"
       - run: bash "$CI_SH" gsv-env train
       - uses: actions/download-artifact@v4
+        continue-on-error: true
         with:
           name: state-6
           path: /mnt/w/dl
+      - run: bash "$CI_SH" fetch state-6 /mnt/w/dl
+        env:
+          GH_TOKEN: ${{ github.token }}
       - id: train
         run: python "$EXP" train --variant "$VARIANT" --job train-7 --restore /mnt/w/dl --drop-restored --pack /mnt/w/pack --since "$T0" --budget-min 300
       - uses: actions/upload-artifact@v4
@@ -425,9 +455,13 @@ jobs:
           python-version: "3.12"
       - run: bash "$CI_SH" gsv-env train
       - uses: actions/download-artifact@v4
+        continue-on-error: true
         with:
           name: state-7
           path: /mnt/w/dl
+      - run: bash "$CI_SH" fetch state-7 /mnt/w/dl
+        env:
+          GH_TOKEN: ${{ github.token }}
       - id: train
         run: python "$EXP" train --variant "$VARIANT" --job train-8 --restore /mnt/w/dl --drop-restored --pack /mnt/w/pack --since "$T0" --budget-min 300
       - uses: actions/upload-artifact@v4
@@ -474,9 +508,13 @@ jobs:
           python-version: "3.12"
       - run: bash "$CI_SH" gsv-env train
       - uses: actions/download-artifact@v4
+        continue-on-error: true
         with:
           name: state-8
           path: /mnt/w/dl
+      - run: bash "$CI_SH" fetch state-8 /mnt/w/dl
+        env:
+          GH_TOKEN: ${{ github.token }}
       - id: train
         run: python "$EXP" train --variant "$VARIANT" --job train-9 --restore /mnt/w/dl --drop-restored --pack /mnt/w/pack --since "$T0" --budget-min 300
       - uses: actions/upload-artifact@v4
@@ -523,9 +561,13 @@ jobs:
           python-version: "3.12"
       - run: bash "$CI_SH" gsv-env train
       - uses: actions/download-artifact@v4
+        continue-on-error: true
         with:
           name: state-9
           path: /mnt/w/dl
+      - run: bash "$CI_SH" fetch state-9 /mnt/w/dl
+        env:
+          GH_TOKEN: ${{ github.token }}
       - id: train
         run: python "$EXP" train --variant "$VARIANT" --job train-10 --restore /mnt/w/dl --drop-restored --pack /mnt/w/pack --since "$T0" --budget-min 300
       - uses: actions/upload-artifact@v4
@@ -572,9 +614,13 @@ jobs:
           python-version: "3.12"
       - run: bash "$CI_SH" gsv-env train
       - uses: actions/download-artifact@v4
+        continue-on-error: true
         with:
           name: state-10
           path: /mnt/w/dl
+      - run: bash "$CI_SH" fetch state-10 /mnt/w/dl
+        env:
+          GH_TOKEN: ${{ github.token }}
       - id: train
         run: python "$EXP" train --variant "$VARIANT" --job train-11 --restore /mnt/w/dl --drop-restored --pack /mnt/w/pack --since "$T0" --budget-min 300
       - uses: actions/upload-artifact@v4
@@ -621,9 +667,13 @@ jobs:
           python-version: "3.12"
       - run: bash "$CI_SH" gsv-env train
       - uses: actions/download-artifact@v4
+        continue-on-error: true
         with:
           name: state-11
           path: /mnt/w/dl
+      - run: bash "$CI_SH" fetch state-11 /mnt/w/dl
+        env:
+          GH_TOKEN: ${{ github.token }}
       - id: train
         run: python "$EXP" train --variant "$VARIANT" --job train-12 --restore /mnt/w/dl --drop-restored --pack /mnt/w/pack --since "$T0" --budget-min 300
       - uses: actions/upload-artifact@v4
@@ -668,9 +718,13 @@ jobs:
           python-version: "3.12"
       - run: bash "$CI_SH" gsv-env eval
       - uses: actions/download-artifact@v4
+        continue-on-error: true
         with:
           name: models
           path: /mnt/w/dl
+      - run: bash "$CI_SH" fetch models /mnt/w/dl
+        env:
+          GH_TOKEN: ${{ github.token }}
       - run: python "$EXP" eval --warm --variant "$VARIANT" --restore /mnt/w/dl --drop-restored --pack /mnt/w/pack/warm --eval-out /mnt/w/out/warm --since "$T0" --budget-min 300
       - uses: actions/upload-artifact@v4
         with:
@@ -705,9 +759,13 @@ jobs:
           python-version: "3.12"
       - run: bash "$CI_SH" gsv-env eval
       - uses: actions/download-artifact@v4
+        continue-on-error: true
         with:
           name: models-warm
           path: /mnt/w/dl
+      - run: bash "$CI_SH" fetch models-warm /mnt/w/dl
+        env:
+          GH_TOKEN: ${{ github.token }}
       - run: python "$EXP" eval --round 1 --shard ${{ matrix.shard }} --shards 18 --variant "$VARIANT" --restore /mnt/w/dl --drop-restored --eval-out /mnt/w/out/r1 --since "$T0" --budget-min 320
       - uses: actions/upload-artifact@v4
         if: always()
@@ -758,9 +816,13 @@ jobs:
           python-version: "3.12"
       - run: bash "$CI_SH" gsv-env eval
       - uses: actions/download-artifact@v4
+        continue-on-error: true
         with:
           name: models-warm
           path: /mnt/w/dl
+      - run: bash "$CI_SH" fetch models-warm /mnt/w/dl
+        env:
+          GH_TOKEN: ${{ github.token }}
       - run: python "$EXP" eval --round 2 --shard ${{ matrix.shard }} --cands "${{ matrix.cands }}" --variant "$VARIANT" --restore /mnt/w/dl --drop-restored --eval-out /mnt/w/out/r2 --since "$T0" --budget-min 320
       - uses: actions/upload-artifact@v4
         if: always()
