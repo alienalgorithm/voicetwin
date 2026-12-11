@@ -1,0 +1,75 @@
+diff --git a/research/训练实测/train_exp.py b/research/训练实测/train_exp.py
+--- a/research/训练实测/train_exp.py
++++ b/research/训练实测/train_exp.py
+@@ -1165,7 +1165,7 @@
+     return out
+ 
+ 
+-def _fetch(art: str) -> List[str]:
++def _fetch_steps(art: str) -> List[str]:
+     """下载上一步打包好的状态（几 GB）并核对是不是全的；不全就用 gh 重新下载（ci.sh fetch）。
+     11-25 train-4：actions/download-artifact 下载 6.3 GB 的 state-3 时没报错、也没写「下载完了」，4 份只下来 3 份。"""
+     return ["      - uses: actions/download-artifact@v4", "        continue-on-error: true", "        with:",
+@@ -1196,7 +1196,7 @@
+         if n > 1:
+             L.append(f"    if: needs.{prev}.outputs.done == 'false'")
+         L += ["    runs-on: ubuntu-latest", "    timeout-minutes: 355", "    outputs:",
+-              "      done: ${{ steps.train.outputs.done }}"] + _steps_head("gsv-env train") + _fetch(art) + [
++              "      done: ${{ steps.train.outputs.done }}"] + _steps_head("gsv-env train") + _fetch_steps(art) + [
+             "      - id: train",
+             f"        run: python \"$EXP\" train --variant \"$VARIANT\" --job train-{n} --restore /mnt/w/dl --drop-restored "
+             "--pack /mnt/w/pack --since \"$T0\" --budget-min 300"] + \
+@@ -1204,7 +1204,7 @@
+             _upload("models", "/mnt/w/pack/models", cond="steps.train.outputs.done == 'true'", days=10) + \
+             _progress(f"train-{n}") + [""]
+     trains = ", ".join(f"train-{n}" for n in range(1, N_TRAIN + 1))
+-    eval_steps = _fetch
++    eval_steps = _fetch_steps
+     # 准备打分
+     L += ["  warm:", f"    needs: [{trains}]", "    if: ${{ !cancelled() && contains(needs.*.outputs.done, 'true') }}",
+           "    runs-on: ubuntu-latest", "    timeout-minutes: 340"] + _steps_head("gsv-env eval") + eval_steps("models") + [
+diff --git a/tests/test_train_exp.py b/tests/test_train_exp.py
+--- a/tests/test_train_exp.py
++++ b/tests/test_train_exp.py
+@@ -92,6 +92,16 @@
+     (src / "state.tar.002").unlink()
+     assert "不连着" in exp.verify_pack(src)[2][0]
+     assert exp.verify_pack(tmp_path / "空的")[2]
++
++
++def test_download_helper_is_not_shadowed():
++    """12-11：生成工作流下载步骤的函数也叫 `_fetch`，盖掉了下载录音的 `_fetch(url, dst)`，prep 一开始就 TypeError。
++    （整套流程的测试用 --texts、不下载录音，抓不到，所以单独核对。）"""
++    import inspect
++
++    exp = _load()
++    assert list(inspect.signature(exp._fetch).parameters) == ["url", "dst"]
++    assert list(inspect.signature(exp._fetch_steps).parameters) == ["art"]
+ 
+ 
+ def test_stop_guard_trusts_this_machines_own_epoch_time():
+diff --git a/research/时间线.md b/research/时间线.md
+--- a/research/时间线.md
++++ b/research/时间线.md
+@@ -865,6 +865,10 @@
+   - 新测试：`test_verify_pack_catches_missing_or_broken_parts`（和 train-4 一样少最后一份、短了、内容不对、多一份、以前的打包编号不连着）、
+     `test_stop_guard_trusts_this_machines_own_epoch_time`（用 11-25 实测的六轮用时）；工作流测试核对每个大下载后面都有核对这一步。
+ - 推送这三个文件会自动触发 train-real 从头练（`concurrency` 取消旧的）。
++- ❌ 第一次重新开始（20:35 世界时）prep 一开始就失败：新加的生成下载步骤的 `_fetch` 和下载录音的 `_fetch(url, dst)` 重名，
++  后定义的盖掉了前面的（`TypeError`）。本机测试没抓到：整套流程的测试在 Windows 上跳过，prep 测试又不下载录音。
++  改名 `_fetch_steps`，加 `test_download_helper_is_not_shadowed`，再推一次重新开始；11-24 那一次的结果另存到 `research/训练实测/结果_1125/`
++  （`结果/` 每次运行都被新的一次覆盖，prep 一提交就把旧记录冲掉了）。
+ - **淘汰的做法**：把 state 保留天数加长——治标不治本（这次是 16 天后才查），而且下载不全的问题还在；只让下载那一步重试——它本身不报错，不知道什么时候该重试。
+ 
+ ## 附录 A：全部"失败 → 原因 → 解决"汇总
+diff --git a/research/训练实测/说明.md b/research/训练实测/说明.md
+--- a/research/训练实测/说明.md
++++ b/research/训练实测/说明.md
+@@ -97,3 +97,7 @@
+ - **11-25 train-3：慢机器白练了半轮**（12-11 修好）。GitHub 的机器快慢差一倍（音色一轮 73 分钟 / 150 分钟）。train-3 存完第 6 轮时
+   只剩 136 分钟，按以前几轮的中位数（73 分钟）以为练得完第 7 轮，练了 136 分钟到时间被停下。现在这台机器自己量到的更慢时用它
+   （`StopGuard.estimate`），存完第 6 轮就停，下一台早开始。
++- **11-24 那一次的记录**（结果.md、训练机器的记录、日志）另存在 `结果_1125/`：`结果/` 每次重新运行都会被新的一次覆盖。
++- **12-11 修复时自己引入的问题**：工作流里新加的 `_fetch`（生成下载步骤）和下载录音用的 `_fetch` 重名，后定义的盖掉了前面的，
++  prep 一开始下载录音就报 `TypeError: _fetch() takes 1 positional argument but 2 were given`。改名 `_fetch_steps`；
++  本机测试没抓到是因为整套流程的测试要 bash（Windows 上跳过），prep 测试又不下载录音（`--texts`）。
