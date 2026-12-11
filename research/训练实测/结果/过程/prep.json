@@ -1,11 +1,11 @@
 {
  "kind": "prep",
  "variant_independent": true,
- "started": "2026-11-24 22:41:45",
+ "started": "2026-12-11 20:49:29",
  "timing_s": {
-  "下载录音": 23.6,
-  "准备素材（不识别文字）": 116.6,
-  "确认训练素材（重新统计、声纹检查、留考试题）": 95.5
+  "下载录音": 30.1,
+  "准备素材（不识别文字）": 90.8,
+  "确认训练素材（重新统计、声纹检查、留考试题）": 61.4
  },
  "recordings": [
   {
@@ -101,7 +101,7 @@
   "minutes_kept": 0.0,
   "val_clips": 0,
   "transcripts_csv": "/mnt/w/vt/workspace/老师/transcripts.csv",
-  "elapsed_min": 1.9,
+  "elapsed_min": 1.5,
   "files_total": 17,
   "files_new": 17
  },
@@ -350,6 +350,13 @@
   }
  ],
  "train_minutes": 148.3,
- "seconds": 235.7,
- "finished": "2026-11-24 22:45:40"
+ "seconds": 182.4,
+ "finished": "2026-12-11 20:52:32",
+ "pack": {
+  "kind": "prep",
+  "files": 1261,
+  "bytes": 1608028160,
+  "seconds": 2.5,
+  "parts": 1
+ }
 }
