@@ -1,0 +1,602 @@
+    if guard is not None:
+        guard.start()
+    try:
+        res = wf.run_narrate(cfg, VOICE, str(script), progress=_progress_logger())
+    except TaskCancelled:
+        if save_cache:
+            collect_used_cache(project.cache_dir, plans, save_cache)
+        raise SystemExit("合成这台机器补生成剩下的句子时时间到了。做好的句子已经存进 GitHub 的缓存："
+                         "在讲稿最后加一个空行再提交，就会接着生成剩下的句子")
+    finally:
+        if guard is not None:
+            guard.halt.set()
+        clear_cancel()
+    out["narrate_seconds"] = round(time.time() - t0, 1)
+    report = read_json(res.report_path, {}) or {}
+    if save_cache:   # 整篇再挑一遍换过的句子写回了同一个缓存文件；去杂音版本也在旁边：再存一遍
+        collect_used_cache(project.cache_dir, plans, save_cache)
+    fresh = [float(v) for _f, info in shards for v in (info.get("fresh_seconds") or {}).values()]
+    stats = {"settings": settings, "machines": len({(i.get("wave"), i.get("shard")) for _f, i in shards}),
+             "fresh": len(fresh), "minutes_per_sentence": round(statistics.mean(fresh) / 60, 1) if fresh else None}
+    out.update(ok=True, result=res, report=report, stats=stats, generated_here=len(todo))
+    return out
+
+
+# ============================================================================ 命令行
+def cmd_publish_request(a: argparse.Namespace) -> int:
+    p = ROOT / PUBLISH_FILE
+    run, cand = parse_publish_request(p.read_text(encoding="utf-8") if p.exists() else "")
+    if not run:
+        log(f"{PUBLISH_FILE} 里没有训练实测那一次运行的编号，这次什么都不做")
+    gh_output("run", run)
+    gh_output("cand", cand)
+    return 0
+
+
+def cmd_fetch_run(a: argparse.Namespace) -> int:
+    """下载 train-real 那一次运行打包好的模型（models-warm）并核对；不全就重新下载。"""
+    te = train_exp()
+    dest = Path(a.dir)
+    for i in range(4):
+        shutil.rmtree(dest, ignore_errors=True)
+        dest.mkdir(parents=True)
+        r = _gh(["run", "download", str(a.run), "-R", _repo(), "-n", a.name, "-D", str(dest)], check=False)
+        if r.returncode == 0:
+            _parts, _man, problems = te.verify_pack(dest)
+            if not problems:
+                log(f"{a.name} 下载完整")
+                return 0
+            log(f"{a.name} 下载得不全：" + "；".join(problems))
+        time.sleep(30 * (i + 1))
+    raise SystemExit(f"{a.name} 下载了 4 次还是不全（Artifacts 只保留 10 天：过期了要重新跑训练实测的打分）")
+
+
+def cmd_publish(a: argparse.Namespace) -> int:
+    te = train_exp()
+    if a.restore:
+        te.unpack(Path(a.restore), drop=True)
+    layout = gh_layout() if not a.work else {"work": Path(a.work), "gsv": Path(a.gsv) if a.gsv else None, "sv": Path(a.sv_dir)}
+    results = read_json(Path(a.results), None)
+    if not isinstance(results, dict):
+        raise SystemExit(f"读不了训练实测的结果 {a.results}")
+    cand, row = pick_candidate(results, a.cand)
+    cand_result = (read_json(Path(a.results).parent / "逐个候选" / f"{cand.id}.json", {}) or {}).get("result")
+    settings = load_settings()
+    extra = json.loads(a.extra_config) if a.extra_config else {}
+    cfg = job_cfg(layout["work"] / "workspace", layout["gsv"], layout["sv"], {"cfg_rate": cand.cfg, "extra_config": extra},
+                  settings, port=a.port)
+    source = {"train_run": a.run, "results_made": results.get("made"), "rank_notes": (results.get("ranking") or {}).get("notes"),
+              "row_pct": (row or {}).get("像你本人%")}
+    man = publish_core(cfg, cand, row, cand_result, Path(a.out), layout, settings, source, extra_config=extra,
+                       self_check=not a.no_self_check)
+    log(f"选定：{cand.spec}，声音包 {man['bytes'] / 1e9:.2f} GB")
+    return 0
+
+
+def cmd_release_pack(a: argparse.Namespace) -> int:
+    """把声音包发布成 Release（voice-model-<n>，第一个还没用过的号码：不覆盖、不删除已经发布的），记下现在用哪个。"""
+    folder = Path(a.pack)
+    man, parts, problems = check_parts(folder)
+    if problems:
+        raise SystemExit("声音包不全：" + "；".join(problems))
+    n = 1
+    while _gh(["release", "view", f"{TAG_PREFIX}{n}", "-R", _repo()], check=False).returncode == 0:
+        n += 1
+    tag = f"{TAG_PREFIX}{n}"
+    notes = folder / "notes.md"
+    sel = man.get("selected") or {}
+    notes.write_text("\n".join([
+        f"# 老师的声音模型（GitHub 上生成讲课音频用）：{tag}", "",
+        "老师决定：训练好的声音模型可以公开放在这里，不加密（2026-12-11）。",
+        f"- 选定的模型：{man.get('candidate')}（音色 {Path(str(sel.get('sovits'))).name}，语气 {Path(str(sel.get('gpt'))).name}），"
+        f"cfg_rate {'auto（官方默认）' if man.get('cfg_rate') is None else man.get('cfg_rate')}；"
+        f"来自训练实测第 {((man.get('source') or {}).get('train_run'))} 次运行的实测排名",
+        f"- 一共 {len(parts)} 份、{man.get('bytes', 0) / 1e9:.2f} GB；每一份的 sha256 在 SHA256SUMS.txt 和 {PACK_JSON} 里",
+        "- 里面是：声音分身这个声音的文件夹（素材片段、原始录音、参考录音库、说话习惯、声纹校准、models.json）、"
+        "选定的两个模型文件、打分用的声纹模型",
+        "- 用法：见仓库里的 research/GitHub生成/说明.md（把讲稿放进 讲稿/ 文件夹提交，GitHub 会自动生成）", ""]),
+        encoding="utf-8")
+    files = [str(p) for p in parts] + [str(folder / PACK_JSON), str(folder / "SHA256SUMS.txt")]
+    _gh(["release", "create", tag, *files, "-R", _repo(), "--title", f"老师的声音模型 {tag}", "--notes-file", str(notes),
+         "--prerelease", "--target", os.environ.get("GITHUB_SHA", "HEAD")])
+    write_json(ROOT / CURRENT_FILE, {"tag": tag, "made": man.get("made"), "candidate": man.get("candidate"),
+                                     "cfg_rate": man.get("cfg_rate"), "bytes": man.get("bytes"), "parts": len(parts),
+                                     "train_run": (man.get("source") or {}).get("train_run")})
+    gh_output("tag", tag)
+    return 0
+
+
+def cmd_restore(a: argparse.Namespace) -> int:
+    layout = gh_layout()
+    folder = Path(a.pack_dir)
+    if a.tag:
+        fetch_voice_pack(a.tag, folder)
+    restore_pack(folder, layout_roots(layout))
+    return 0
+
+
+def cmd_plan(a: argparse.Namespace) -> int:
+    out = Path(a.out)
+    out.mkdir(parents=True, exist_ok=True)
+    scripts = changed_scripts(os.environ.get("BEFORE", ""), os.environ.get("AFTER", ""), os.environ.get("SCRIPTS", a.scripts))
+    settings = load_settings()
+    plan: Dict[str, Any] = {"kind": "gh_plan", "made": time.strftime("%Y-%m-%d %H:%M:%S"), "settings": settings, "scripts": {}}
+    matrix, scripts_m = [], []
+    if not scripts:
+        log("这次没有要生成的讲稿（讲稿/ 里没有新加或改过的 txt / md / docx / srt）")
+    else:
+        tag = a.tag or current_tag()
+        pack = fetch_pack_json(tag, out / "pack")
+        plan["tag"] = tag
+        sids = []
+        for k, rel in enumerate(scripts, 1):
+            segs = parse_with_pack(pack, settings, ROOT / rel, out / f"tmp{k}")
+            if not segs:
+                log(f"{rel}：没有可以朗读的内容，跳过")
+                continue
+            sid = f"s{k}"
+            texts = [s.text for s in segs]
+            sids.append((sid, rel, texts))
+        alloc = split_jobs([sum(script_cost(t) for t in texts) for _, _, texts in sids], settings["max_jobs"])
+        for (sid, rel, texts), n_jobs in zip(sids, alloc):
+            shards = assign_shards(texts, n_jobs)
+            ckey = hashlib.sha1(f"{tag}|{rel}".encode("utf-8")).hexdigest()[:16]
+            plan["scripts"][sid] = {"path": rel, "texts": texts, "shards": shards, "ckey": ckey}
+            for k, idx in enumerate(shards):
+                matrix.append({"sid": sid, "shard": k, "ckey": ckey, "n": len(idx)})
+            scripts_m.append({"sid": sid, "ckey": ckey})
+            est = estimate_minutes(texts, settings, len(shards))
+            plan["scripts"][sid]["estimate"] = est
+            log(f"{rel}：{len(texts)} 句，分给 {len(shards)} 台机器；估计（还没实测）每台生成 {est['per_machine_min'][0]}~"
+                f"{est['per_machine_min'][1]} 分钟")
+    write_json(out / "plan.json", plan)
+    gh_output("matrix", json.dumps({"include": matrix}, ensure_ascii=False))
+    gh_output("scripts", json.dumps({"include": scripts_m}, ensure_ascii=False))
+    gh_output("has", "true" if matrix else "false")
+    return 0
+
+
+#: 估计用（还没实测）：GitHub 的处理器上 V5 生成一个版本，每个音节大约 6~15 秒，每个版本另外约 20 秒（打分、识别校验）。
+#: 依据：research/gsv_v4_v5/真实V5实测（快速档，每句 1 个版本）17 个字的句子约 6 分钟（含第一次加载）、40 个字约 10 分钟、
+#: 短英文句子约 2 分钟；挑模型试听时每句约 5~6 分钟。第一次真的生成以后，结果里写实测的速度。
+EST_SEC_PER_SYL = (6.0, 15.0)
+EST_SEC_PER_VERSION = 20.0
+
+
+def estimate_minutes(texts: Sequence[str], settings: Dict[str, Any], machines: int) -> Dict[str, Any]:
+    from voicetwin.utils.textutil import syllable_count
+
+    syl = sum(syllable_count(t) for t in texts)
+    lo = (syl * EST_SEC_PER_SYL[0] + EST_SEC_PER_VERSION * len(texts)) * settings["min_candidates"] / 60.0
+    hi = (syl * EST_SEC_PER_SYL[1] + EST_SEC_PER_VERSION * len(texts)) * settings["max_candidates"] / 60.0
+    m = max(1, machines)
+    return {"syllables": syl, "machine_min": [round(lo), round(hi)],
+            "per_machine_min": [round(lo / m), round(hi / m)], "machines": m, "measured": False}
+
+
+def _plan_entry(plan: Dict[str, Any], sid: str) -> Dict[str, Any]:
+    ent = (plan.get("scripts") or {}).get(sid)
+    if not ent:
+        raise SystemExit(f"plan 里没有 {sid}")
+    return ent
+
+
+def _pack_and_cfg(a: argparse.Namespace, settings: Dict[str, Any]) -> Tuple[Dict[str, Any], Any]:
+    layout = gh_layout() if not a.work else {"work": Path(a.work), "gsv": Path(a.gsv) if a.gsv else None, "sv": Path(a.sv_dir)}
+    if a.pack_dir and not a.no_restore:
+        man = fetch_voice_pack(a.tag, Path(a.pack_dir)) if a.tag else check_parts(Path(a.pack_dir))[0]
+        restore_pack(Path(a.pack_dir), layout_roots(layout))
+    else:
+        man = read_json(Path(a.pack_dir) / PACK_JSON, {}) if a.pack_dir else {}
+    return man, job_cfg(layout["work"] / "workspace", layout["gsv"], layout["sv"], man, settings, port=a.port)
+
+
+def cmd_synth(a: argparse.Namespace) -> int:
+    plan = read_json(Path(a.plan), {}) or {}
+    ent = _plan_entry(plan, a.sid)
+    settings = plan.get("settings") or load_settings()
+    if a.wave == 1:
+        indices = ent["shards"][a.shard]
+    else:
+        left = read_json(Path(a.leftover), {}) or {}
+        indices = ((left.get("scripts") or {}).get(a.sid) or {}).get("shards", [])[a.shard]
+    since = float(a.since or time.time())
+    budget = float(a.budget_min) if a.budget_min else float(settings.get("synth_budget_min") or 300)
+    deadline = since + budget * 60.0
+    out = Path(a.out)
+    info: Dict[str, Any] = {"kind": "gh_synth", "sid": a.sid, "shard": a.shard, "wave": a.wave,
+                            "artifact": f"synth{a.wave}-{a.sid}-{a.shard}", "setup_seconds": round(time.time() - since, 1)}
+    if not a.tag:
+        a.tag = plan.get("tag", "")
+    _man, cfg = _pack_and_cfg(a, settings)
+    info["restored_at"] = round(time.time() - since, 1)
+    run_shard(cfg, ROOT / ent["path"], indices, ent["texts"], out, deadline, info,
+              old_cache=Path(a.old_cache) if a.old_cache and Path(a.old_cache).is_dir() else None)
+    log(f"这台机器做完了 {len(info['done'])}/{len(indices)} 句" + (f"；没做的：{len(info['skipped'])} 句" if info["skipped"] else ""))
+    return 0
+
+
+def leftovers(plan: Dict[str, Any], shards: List[Tuple[Path, Dict[str, Any]]], max_jobs: int) -> Dict[str, Any]:
+    """第一轮没做完的句子（没交结果的机器按一句都没做算），重新分给几台机器。"""
+    done: Dict[str, set] = {}
+    for _f, info in shards:
+        done.setdefault(str(info.get("sid")), set()).update(int(i) for i in info.get("done") or [])
+    out: Dict[str, Any] = {"kind": "gh_leftover", "scripts": {}}
+    todo = {sid: [i for i in range(len(ent["texts"])) if i not in done.get(sid, set())]
+            for sid, ent in (plan.get("scripts") or {}).items()}
+    todo = {sid: idx for sid, idx in todo.items() if idx}
+    alloc = split_jobs([sum(script_cost(plan["scripts"][sid]["texts"][i]) for i in idx) for sid, idx in todo.items()],
+                       max_jobs)
+    for (sid, idx), n in zip(todo.items(), alloc):
+        texts = plan["scripts"][sid]["texts"]
+        sub = assign_shards([texts[i] for i in idx], n)
+        out["scripts"][sid] = {"shards": [[idx[j] for j in s] for s in sub], "todo": idx}
+    return out
+
+
+def cmd_leftover(a: argparse.Namespace) -> int:
+    plan = read_json(Path(a.plan), {}) or {}
+    expected = [f"synth1-{sid}-{k}" for sid, ent in (plan.get("scripts") or {}).items()
+                for k in range(len(ent.get("shards") or []))]
+    ensure_expected_artifacts(Path(a.art), expected, refetch=True)
+    shards = load_shard_outputs(Path(a.art))
+    left = leftovers(plan, shards, int((plan.get("settings") or {}).get("max_jobs") or 20))
+    write_json(Path(a.out) / "leftover.json", left)
+    matrix = [{"sid": sid, "shard": k, "ckey": plan["scripts"][sid]["ckey"], "n": len(s)}
+              for sid, ent in left["scripts"].items() for k, s in enumerate(ent["shards"])]
+    for sid, ent in left["scripts"].items():
+        log(f"{sid}：第一轮还有 {len(ent['todo'])} 句没做完，第二轮分给 {len(ent['shards'])} 台机器")
+    gh_output("matrix", json.dumps({"include": matrix}, ensure_ascii=False))
+    gh_output("has", "true" if matrix else "false")
+    return 0
+
+
+def cmd_assemble(a: argparse.Namespace) -> int:
+    plan = read_json(Path(a.plan), {}) or {}
+    ent = _plan_entry(plan, a.sid)
+    settings = plan.get("settings") or load_settings()
+    since = float(a.since or time.time())
+    deadline = since + float(a.budget_min or 320) * 60.0
+    if not a.tag:
+        a.tag = plan.get("tag", "")
+    _man, cfg = _pack_and_cfg(a, settings)
+    script = ROOT / ent["path"]
+    stem = script.stem
+    stamp = time.strftime("%Y%m%d_%H%M")
+    res_dir = Path(a.out)
+    res_dir.mkdir(parents=True, exist_ok=True)
+    md_path = ROOT / RESULTS_DIR / f"{stem}_{stamp}.md"
+    meta = {"sid": a.sid, "script": ent["path"], "stem": stem, "stamp": stamp, "summary": str(md_path)}
+    expected = [f"synth1-{a.sid}-{k}" for k in range(len(ent.get("shards") or []))]
+    if a.leftover and Path(a.leftover).is_file():
+        left = read_json(Path(a.leftover), {}) or {}
+        l_shards = ((left.get("scripts") or {}).get(a.sid) or {}).get("shards") or []
+        expected += [f"synth2-{a.sid}-{k}" for k in range(len(l_shards))]
+    try:
+        got = run_assemble(cfg, script, ent["path"], ent["texts"], Path(a.art), deadline, settings,
+                           old_cache=Path(a.old_cache) if a.old_cache and Path(a.old_cache).is_dir() else None,
+                           save_cache=Path(a.save_cache) if a.save_cache else None,
+                           expected_artifacts=expected)
+    except BaseException as exc:  # noqa: B036 - 写一份中文的失败小结再报错
+        why = str(exc) if isinstance(exc, SystemExit) else f"{type(exc).__name__}: {exc}"
+        md_path.parent.mkdir(parents=True, exist_ok=True)
+        md_path.write_text(f"# 讲课音频：{stem}（没有生成成功）\n\n- 讲稿：`{ent['path']}`\n- 原因：{why}\n"
+                           f"- 详细过程在 GitHub 上这次运行的记录里（assemble 那一步）\n", encoding="utf-8")
+        write_json(res_dir / "result.json", dict(meta, ok=False, why=why, trace=traceback.format_exc()[-4000:]))
+        raise
+    res = got["result"]
+    files = {"final": res.audio_path, "srt": res.srt_path, "report": res.report_path}
+    for v in res.variants or []:
+        files["version-" + ("A" if v.get("name") == "未去杂音" else "B" if v.get("name") == "去杂音" else "C")] = Path(v["path"])
+    copied: Dict[str, str] = {}
+    for key, p in files.items():
+        if p and Path(p).exists():
+            dst = res_dir / "files" / Path(p).name
+            dst.parent.mkdir(parents=True, exist_ok=True)
+            shutil.copy2(p, dst)
+            copied[key] = dst.name
+    repo = _repo()
+    tag = f"narration-{stamp.replace('_', '-')}-{os.environ.get('GITHUB_RUN_ID', 'local')}-{a.sid}"
+    assets = asset_names(copied)
+    base = f"https://github.com/{repo}/releases/download/{tag}"
+    links = {label: f"{base}/{assets[key]}" for key, label in ASSET_LABELS.items() if key in assets}
+    links["全部文件（原来的中文文件名，zip）"] = f"{base}/all-files.zip"
+    md = summary_markdown(stem, ent["path"], res, got["report"], got["stats"], links)
+    md_path.parent.mkdir(parents=True, exist_ok=True)
+    md_path.write_text(md, encoding="utf-8")
+    shutil.copy2(md_path, res_dir / "summary.md")
+    write_json(res_dir / "result.json", dict(meta, ok=True, tag=tag, files=copied, assets=assets, links=links,
+                                             overall_pct=res.overall_pct, duration=res.duration,
+                                             status=got.get("status"), generated_here=got.get("generated_here"),
+                                             stats=got["stats"]))
+    log(f"生成好了：{res.audio_path.name}，{res.duration / 60:.1f} 分钟，像你本人 {res.overall_pct}")
+    return 0
+
+
+#: Release 上的文件名只用英文字母（GitHub 会把中文文件名改掉）；原来的中文文件名在 all-files.zip 里
+ASSET_LABELS = {"final": "讲课音频（最终版本，wav）", "srt": "字幕（srt）", "version-A": "版本 A：未去杂音（wav）",
+                "version-B": "版本 B：去杂音（wav）", "version-C": "版本 C：轻度美化（wav）", "report": "逐句结果报告（json）"}
+_ASSET_FILE = {"final": "lecture.wav", "srt": "lecture.srt", "version-A": "lecture-A-raw.wav",
+               "version-B": "lecture-B-denoised.wav", "version-C": "lecture-C-beautified.wav", "report": "report.json"}
+
+
+def asset_names(copied: Dict[str, str]) -> Dict[str, str]:
+    return {k: _ASSET_FILE[k] for k in copied if k in _ASSET_FILE}
+
+
+def cmd_release(a: argparse.Namespace) -> int:
+    """生成好的讲课音频发布成 Release（预发布，不会变成程序的「最新版本」）。"""
+    import zipfile
+
+    res_dir = Path(a.result)
+    meta = read_json(res_dir / "result.json", {}) or {}
+    if not meta.get("ok"):
+        log("这次没有生成成功，不发布")
+        return 0
+    up = res_dir / "upload"
+    shutil.rmtree(up, ignore_errors=True)
+    up.mkdir(parents=True)
+    for key, name in (meta.get("files") or {}).items():
+        if key in _ASSET_FILE:
+            shutil.copy2(res_dir / "files" / name, up / _ASSET_FILE[key])
+    with zipfile.ZipFile(up / "all-files.zip", "w", compression=zipfile.ZIP_STORED) as z:
+        for p in sorted((res_dir / "files").iterdir()):
+            z.write(p, p.name)
+        z.write(res_dir / "summary.md", f"{meta['stem']}_结果小结.md")
+    shutil.copy2(res_dir / "summary.md", up / "summary.md")
+    notes = (res_dir / "summary.md").read_text(encoding="utf-8")[:120000]
+    (res_dir / "notes.md").write_text(notes, encoding="utf-8")
+    files = [str(p) for p in sorted(up.iterdir())]
+    ok = False
+    for i in range(3):
+        if _gh(["release", "view", meta["tag"], "-R", _repo()], check=False).returncode == 0:
+            r = _gh(["release", "upload", meta["tag"], *files, "-R", _repo(), "--clobber"], check=False)
+        else:
+            r = _gh(["release", "create", meta["tag"], *files, "-R", _repo(),
+                     "--title", f"讲课音频：{meta['stem']}（{meta['stamp']}）", "--notes-file", str(res_dir / "notes.md"),
+                     "--prerelease", "--target", os.environ.get("GITHUB_SHA", "HEAD")], check=False)
+        if r.returncode == 0:
+            ok = True
+            break
+        time.sleep(20 * (i + 1))
+    if not ok:
+        md_path = Path(meta.get("summary") or "")
+        if md_path.is_file():
+            note = (f"\n> ⚠️ 这次发布到 Release（`{meta['tag']}`）没成功，上面的下载链接暂时打不开；"
+                    f"生成好的音频在 GitHub 运行记录的 Artifacts（`result-{meta.get('sid', 's1')}`，保留 30 天）里。\n")
+            md_path.write_text(md_path.read_text(encoding="utf-8") + note, encoding="utf-8")
+        raise SystemExit(f"发布讲课音频到 Release（{meta['tag']}）试了 3 次还是没成功")
+    return 0
+
+
+def cmd_check(a: argparse.Namespace) -> int:
+    settings = load_settings()
+    _man, cfg = _pack_and_cfg(a, settings)
+    project, backend = open_voice(cfg)
+    problems = check_ready(cfg, project, backend)
+    for p in problems:
+        log("问题：" + p)
+    log("可以直接生成" if not problems else "不能直接生成")
+    return 1 if problems else 0
+
+
+# ============================================================================ 工作流（生成 YAML）
+def _setup(env: str, depth0: bool = False, docx: bool = False) -> List[str]:
+    out = ["    steps:", "      - run: echo \"T0=$(date +%s)\" >> \"$GITHUB_ENV\"", "      - uses: actions/checkout@v4"]
+    if depth0:
+        out += ["        with:", "          fetch-depth: 0"]
+    out += ["      - uses: actions/setup-python@v5", "        with:", "          python-version: \"3.12\"",
+            f"      - run: bash \"$CI_SH\" {env}"]
+    if docx:
+        # 讲稿支持 .docx（ci.sh 不装 python-docx，这里补装；gsv-env 带上整合包的版本限制，不改原有依赖）
+        con = "-c tests/constraints-gsv-v5.txt " if env.startswith("gsv-env") else ""
+        out.append(f"      - run: python -m pip install -q {con}python-docx")
+    return out
+
+
+def _upload(name: str, path: str, cond: str = "always()", days: int = 7) -> List[str]:
+    out = ["      - uses: actions/upload-artifact@v4"]
+    if cond:
+        out.append(f"        if: {cond}")
+    return out + ["        with:", f"          name: {name}", f"          path: {path}", f"          retention-days: {days}",
+                  "          overwrite: true", "          if-no-files-found: ignore"]
+
+
+def _download(name: str = "", pattern: str = "", path: str = "") -> List[str]:
+    out = ["      - uses: actions/download-artifact@v4", "        continue-on-error: true", "        with:"]
+    out += [f"          name: {name}"] if name else [f"          pattern: {pattern}"]
+    return out + [f"          path: {path}"]
+
+
+def _restore_cache() -> List[str]:
+    # 同一份讲稿以前生成过的逐句缓存（GitHub 的缓存，最多 10 GB、7 天不用会被删）：改了几句再生成时，没改的句子直接用
+    return ["      - uses: actions/cache/restore@v4", "        continue-on-error: true", "        with:",
+            "          path: /mnt/w/oldcache", "          key: narr-${{ matrix.ckey }}-none",
+            "          restore-keys: narr-${{ matrix.ckey }}-"]
+
+
+def _synth_job(wave: int) -> List[str]:
+    src = "needs.plan.outputs" if wave == 1 else "needs.plan2.outputs"
+    L = [f"  synth{wave}:", "    needs: plan" if wave == 1 else "    needs: [plan, plan2]",
+         f"    if: ${{{{ !cancelled() && {src}.has == 'true' }}}}",
+         "    runs-on: ubuntu-latest", "    timeout-minutes: 355", "    strategy:", "      fail-fast: false",
+         "      max-parallel: 20", f"      matrix: ${{{{ fromJSON({src}.matrix) }}}}"]
+    L += _setup("gsv-env eval", docx=True) + _download(name="plan", path="/mnt/w/plan")
+    if wave == 2:
+        L += _download(name="plan2", path="/mnt/w/plan2")
+    L += _restore_cache()
+    extra = " --leftover /mnt/w/plan2/leftover.json" if wave == 2 else ""
+    L += [f"      - run: python \"$GEN\" synth --plan /mnt/w/plan/plan.json --sid ${{{{ matrix.sid }}}} "
+          f"--shard ${{{{ matrix.shard }}}} --wave {wave}{extra} --pack-dir /mnt/w/vp --old-cache /mnt/w/oldcache "
+          "--out /mnt/w/out --since \"$T0\""]
+    L += _upload(f"synth{wave}-${{{{ matrix.sid }}}}-${{{{ matrix.shard }}}}", "/mnt/w/out") + [""]
+    return L
+
+
+NARRATE_HEAD = """name: narrate
+
+# 由 research/GitHub生成/gh_gen.py workflow narrate 生成（改那里，再运行
+#   python research/GitHub生成/gh_gen.py workflow narrate > .github/workflows/narrate.yml），不要直接改这个文件。
+#
+# 用老师训练好的声音在 GitHub 的机器上生成讲课音频：把讲稿（txt / md / docx / srt）放进 讲稿/ 文件夹提交就开始。
+# plan（切句、分给几台机器）→ synth1（最多 20 台同时生成，每台做分到的句子）→ plan2 + synth2（第一轮时间不够没做完的再分一次）
+# → assemble（合并各台的逐句缓存，和网页、命令行一样调用 run_narrate 拼成整篇）→ 发布成 Release、结果小结提交到 生成结果/。
+# 声音模型从 Release 下载（声音模型/当前模型.json 写着用哪个，由 voice-publish.yml 发布）。说明：research/GitHub生成/说明.md
+on:
+  push:
+    paths:
+      - "讲稿/**"
+      - "!讲稿/说明.md"
+  workflow_dispatch:
+    inputs:
+      scripts:
+        description: "要生成的讲稿（讲稿/ 里的文件名，多个用逗号分开；空着 = 讲稿/ 里全部）"
+        default: ""
+
+permissions:
+  contents: write
+  actions: read
+
+env:
+  GEN: research/GitHub生成/gh_gen.py
+  CI_SH: research/训练实测/ci.sh
+  GH_TOKEN: ${{ github.token }}
+  BEFORE: ${{ github.event.before }}
+  AFTER: ${{ github.sha }}
+  SCRIPTS: ${{ inputs.scripts }}
+
+jobs:
+"""
+
+
+def narrate_yaml() -> str:
+    L: List[str] = ["  plan:", "    runs-on: ubuntu-latest", "    timeout-minutes: 30", "    outputs:",
+                    "      matrix: ${{ steps.plan.outputs.matrix }}", "      scripts: ${{ steps.plan.outputs.scripts }}",
+                    "      has: ${{ steps.plan.outputs.has }}"]
+    L += _setup("light-env", depth0=True, docx=True) + ["      - id: plan", "        run: python \"$GEN\" plan --out /mnt/w/plan"]
+    L += _upload("plan", "/mnt/w/plan", cond="") + [""]
+    L += _synth_job(1)
+    L += ["  plan2:", "    needs: [plan, synth1]", "    if: ${{ !cancelled() && needs.plan.outputs.has == 'true' }}",
+          "    runs-on: ubuntu-latest", "    timeout-minutes: 30", "    outputs:",
+          "      matrix: ${{ steps.left.outputs.matrix }}", "      has: ${{ steps.left.outputs.has }}"]
+    L += _setup("light-env") + _download(name="plan", path="/mnt/w/plan") + \
+        _download(pattern="synth1-*", path="/mnt/w/art")
+    L += ["      - id: left", "        run: python \"$GEN\" leftover --plan /mnt/w/plan/plan.json --art /mnt/w/art --out /mnt/w/plan2"]
+    L += _upload("plan2", "/mnt/w/plan2", cond="") + [""]
+    L += _synth_job(2)
+    L += ["  assemble:", "    needs: [plan, synth1, plan2, synth2]",
+          "    if: ${{ !cancelled() && needs.plan.outputs.has == 'true' }}",
+          "    runs-on: ubuntu-latest", "    timeout-minutes: 355", "    strategy:", "      fail-fast: false",
+          "      matrix: ${{ fromJSON(needs.plan.outputs.scripts) }}"]
+    L += _setup("gsv-env eval", docx=True) + _download(name="plan", path="/mnt/w/plan") + \
+        _download(name="plan2", path="/mnt/w/plan2") + _restore_cache()
+    L += _download(pattern="synth*-${{ matrix.sid }}-*", path="/mnt/w/art")
+    L += ["      - id: asm",
+          "        run: python \"$GEN\" assemble --plan /mnt/w/plan/plan.json --leftover /mnt/w/plan2/leftover.json "
+          "--sid ${{ matrix.sid }} --pack-dir /mnt/w/vp --art /mnt/w/art --old-cache /mnt/w/oldcache "
+          "--save-cache /mnt/w/newcache --out /mnt/w/result --since \"$T0\" --budget-min 320",
+          "      - uses: actions/cache/save@v4", "        if: always()", "        continue-on-error: true", "        with:",
+          "          path: /mnt/w/newcache", "          key: narr-${{ matrix.ckey }}-${{ github.run_id }}-${{ github.run_attempt }}"]
+    L += _upload("result-${{ matrix.sid }}", "/mnt/w/result", days=30)
+    L += ["      - run: python \"$GEN\" release --result /mnt/w/result",
+          "      - if: always()",
+          "        run: bash \"$CI_SH\" commit \"记录：GitHub 生成讲课音频（自动运行）\" 生成结果"]
+    return NARRATE_HEAD + "\n".join(L) + "\n"
+
+
+PUBLISH_HEAD = """name: voice-publish
+
+# 由 research/GitHub生成/gh_gen.py workflow publish 生成（改那里，再运行
+#   python research/GitHub生成/gh_gen.py workflow publish > .github/workflows/voice-publish.yml），不要直接改这个文件。
+#
+# 训练实测（train-real.yml）做完以后跑一次：把那一次运行的编号写进 声音模型/发布.txt 并提交。
+# 下载它打包好的模型（models-warm，保留 10 天）并核对 → 按实测排名第 1 的设置选好模型（cfg_rate 也按它）→
+# 做成只含生成要用的东西的声音包 → 从声音包还原一遍自检 → 发布成 Release（voice-model-<n>，带 sha256）→
+# 声音模型/当前模型.json 记下现在用哪个（narrate.yml 读它）。老师决定：模型公开放、不加密。
+on:
+  push:
+    paths:
+      - "声音模型/发布.txt"
+
+permissions:
+  contents: write
+  actions: read
+
+concurrency:
+  group: voice-publish-${{ github.ref }}
+  cancel-in-progress: false
+
+env:
+  GEN: research/GitHub生成/gh_gen.py
+  CI_SH: research/训练实测/ci.sh
+  GH_TOKEN: ${{ github.token }}
+
+jobs:
+"""
+
+
+def publish_yaml() -> str:
+    # 先读 声音模型/发布.txt（不用装环境）：里面没有运行编号就几秒钟结束，不白下载 6 GB 整合包
+    L = ["  publish:", "    runs-on: ubuntu-latest", "    timeout-minutes: 300", "    steps:",
+         "      - run: echo \"T0=$(date +%s)\" >> \"$GITHUB_ENV\"", "      - uses: actions/checkout@v4",
+         "      - uses: actions/setup-python@v5", "        with:", "          python-version: \"3.12\"",
+         "      - id: req", "        run: python \"$GEN\" publish-request",
+         "      - if: steps.req.outputs.run != ''", "        run: bash \"$CI_SH\" gsv-env eval",
+         "      - if: steps.req.outputs.run != ''",
+         "        run: python \"$GEN\" fetch-run --run ${{ steps.req.outputs.run }} --name models-warm --dir /mnt/w/dl",
+         "      - if: steps.req.outputs.run != ''",
+         "        run: python \"$GEN\" publish --run ${{ steps.req.outputs.run }} --cand \"${{ steps.req.outputs.cand }}\" "
+         "--restore /mnt/w/dl --results research/训练实测/结果/结果.json --out /mnt/w/vp",
+         "      - if: steps.req.outputs.run != ''",
+         "        run: python \"$GEN\" release-pack --pack /mnt/w/vp",
+         "      - if: steps.req.outputs.run != ''",
+         "        run: bash \"$CI_SH\" commit \"记录：发布老师的声音模型（GitHub 自动运行）\" 声音模型"]
+    return PUBLISH_HEAD + "\n".join(L) + "\n"
+
+
+def main(argv: Optional[List[str]] = None) -> int:
+    ap = argparse.ArgumentParser(description=__doc__, formatter_class=argparse.RawDescriptionHelpFormatter)
+    ap.add_argument("cmd", choices=["publish-request", "fetch-run", "publish", "release-pack", "restore", "check", "plan",
+                                    "synth", "leftover", "assemble", "release", "workflow"])
+    ap.add_argument("what", nargs="?", default="", help="workflow：narrate 或 publish")
+    ap.add_argument("--work", default="", help="（本机检查用）工作文件夹；不写就是 GitHub 上的 /mnt/w/vt")
+    ap.add_argument("--gsv", default="", help="（本机检查用）整合包文件夹")
+    ap.add_argument("--sv-dir", default=GH_SV)
+    ap.add_argument("--port", type=int, default=9880)
+    ap.add_argument("--extra-config", default="", help="（本机检查用）再合并进设置的 JSON")
+    ap.add_argument("--run", default="", help="train-real 那一次运行的编号")
+    ap.add_argument("--name", default="models-warm")
+    ap.add_argument("--dir", default="/mnt/w/dl")
+    ap.add_argument("--cand", default="", help="不用排名第 1、明确指定的候选（例：s8-g20@1.6）")
+    ap.add_argument("--restore", default="", help="publish：先还原这个文件夹里训练实测打包好的模型（models-warm）")
+    ap.add_argument("--results", default=str(ROOT / "research" / "训练实测" / "结果" / "结果.json"))
+    ap.add_argument("--out", default="/mnt/w/out")
+    ap.add_argument("--no-self-check", action="store_true")
+    ap.add_argument("--pack", default="/mnt/w/vp")
+    ap.add_argument("--pack-dir", default="", help="声音包下载到哪里（给了 --tag 就先下载）")
+    ap.add_argument("--no-restore", action="store_true", help="（本机检查用）声音包已经还原好了")
+    ap.add_argument("--tag", default="", help="声音包的 Release（不写就按 plan / 声音模型/当前模型.json）")
+    ap.add_argument("--scripts", default="")
+    ap.add_argument("--plan", default="/mnt/w/plan/plan.json")
+    ap.add_argument("--leftover", default="/mnt/w/plan2/leftover.json")
+    ap.add_argument("--sid", default="s1")
+    ap.add_argument("--shard", type=int, default=0)
+    ap.add_argument("--wave", type=int, default=1)
+    ap.add_argument("--art", default="/mnt/w/art")
+    ap.add_argument("--old-cache", default="")
+    ap.add_argument("--save-cache", default="")
+    ap.add_argument("--result", default="/mnt/w/result")
+    ap.add_argument("--since", type=float, default=0.0, help="这台机器开始的时间（秒），时间预算从这里算")
+    ap.add_argument("--budget-min", type=float, default=0.0,
+                    help="最晚在开始以后多少分钟停（synth 不写就按 设置.yaml；assemble 不写是 320）")
+    a = ap.parse_args(argv)
+    if a.cmd == "workflow":
+        sys.stdout.write(publish_yaml() if a.what == "publish" else narrate_yaml())
+        return 0
+    return {"publish-request": cmd_publish_request, "fetch-run": cmd_fetch_run, "publish": cmd_publish,
+            "release-pack": cmd_release_pack, "restore": cmd_restore, "check": cmd_check, "plan": cmd_plan,
+            "synth": cmd_synth, "leftover": cmd_leftover, "assemble": cmd_assemble, "release": cmd_release}[a.cmd](a)
+
+
+if __name__ == "__main__":
+    sys.exit(main())

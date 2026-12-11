@@ -1,0 +1,48 @@
+name: apply-gh-gen-1211
+
+# 一次性：把 research/GitHub生成/_tmp/ 里的分片拼回 gh_gen.py（核对精确 sha256），
+# 应用文档补丁 docs_1211.diff，清理 _tmp 并提交；用完删掉这个工作流。
+on:
+  push:
+    branches: ["claude/gsv-v5"]
+    paths:
+      - ".github/workflows/apply-gh-gen-1211.yml"
+
+permissions:
+  contents: write
+
+jobs:
+  apply:
+    runs-on: ubuntu-latest
+    timeout-minutes: 20
+    steps:
+      - uses: actions/checkout@v4
+        with:
+          ref: claude/gsv-v5
+      - uses: actions/setup-python@v5
+        with:
+          python-version: "3.12"
+      - name: 拼回 gh_gen.py、核对 sha256、应用文档补丁
+        run: |
+          set -e
+          cat research/GitHub生成/_tmp/gh_gen.p1 research/GitHub生成/_tmp/gh_gen.p2 research/GitHub生成/_tmp/gh_gen.p3 > research/GitHub生成/gh_gen.py
+          echo "12f0e4f06ec9fdb0ea39c4ed5af84c5d2825671fe0384a7bb94e73e4edcd5c4b  research/GitHub生成/gh_gen.py" | sha256sum -c
+          python -m py_compile research/GitHub生成/gh_gen.py
+          python research/GitHub生成/gh_gen.py workflow narrate | diff -u .github/workflows/narrate.yml -
+          python research/GitHub生成/gh_gen.py workflow publish | diff -u .github/workflows/voice-publish.yml -
+          git apply --check --verbose research/GitHub生成/_tmp/docs_1211.diff
+          git apply research/GitHub生成/_tmp/docs_1211.diff
+          git rm -rq research/GitHub生成/_tmp
+          git status --short
+      - name: 提交
+        run: |
+          set -e
+          git config user.name "github-actions[bot]"
+          git config user.email "41898282+github-actions[bot]@users.noreply.github.com"
+          git add -A -- research CLAUDE.md "教学手册.md"
+          git commit -m "新增 GitHub 端生成讲课音频整套流程（gh_gen.py + 文档更新：只在 GitHub 生成、模型公开放、主打中文）"
+          for i in 1 2 3 4 5; do
+            git pull --rebase origin claude/gsv-v5 && git push origin HEAD:claude/gsv-v5 && exit 0
+            sleep $((i * 5))
+          done
+          exit 1

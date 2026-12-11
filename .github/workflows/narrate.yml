@@ -1,0 +1,232 @@
+name: narrate
+
+# 由 research/GitHub生成/gh_gen.py workflow narrate 生成（改那里，再运行
+#   python research/GitHub生成/gh_gen.py workflow narrate > .github/workflows/narrate.yml），不要直接改这个文件。
+#
+# 用老师训练好的声音在 GitHub 的机器上生成讲课音频：把讲稿（txt / md / docx / srt）放进 讲稿/ 文件夹提交就开始。
+# plan（切句、分给几台机器）→ synth1（最多 20 台同时生成，每台做分到的句子）→ plan2 + synth2（第一轮时间不够没做完的再分一次）
+# → assemble（合并各台的逐句缓存，和网页、命令行一样调用 run_narrate 拼成整篇）→ 发布成 Release、结果小结提交到 生成结果/。
+# 声音模型从 Release 下载（声音模型/当前模型.json 写着用哪个，由 voice-publish.yml 发布）。说明：research/GitHub生成/说明.md
+on:
+  push:
+    paths:
+      - "讲稿/**"
+      - "!讲稿/说明.md"
+  workflow_dispatch:
+    inputs:
+      scripts:
+        description: "要生成的讲稿（讲稿/ 里的文件名，多个用逗号分开；空着 = 讲稿/ 里全部）"
+        default: ""
+
+permissions:
+  contents: write
+  actions: read
+
+env:
+  GEN: research/GitHub生成/gh_gen.py
+  CI_SH: research/训练实测/ci.sh
+  GH_TOKEN: ${{ github.token }}
+  BEFORE: ${{ github.event.before }}
+  AFTER: ${{ github.sha }}
+  SCRIPTS: ${{ inputs.scripts }}
+
+jobs:
+  plan:
+    runs-on: ubuntu-latest
+    timeout-minutes: 30
+    outputs:
+      matrix: ${{ steps.plan.outputs.matrix }}
+      scripts: ${{ steps.plan.outputs.scripts }}
+      has: ${{ steps.plan.outputs.has }}
+    steps:
+      - run: echo "T0=$(date +%s)" >> "$GITHUB_ENV"
+      - uses: actions/checkout@v4
+        with:
+          fetch-depth: 0
+      - uses: actions/setup-python@v5
+        with:
+          python-version: "3.12"
+      - run: bash "$CI_SH" light-env
+      - run: python -m pip install -q python-docx
+      - id: plan
+        run: python "$GEN" plan --out /mnt/w/plan
+      - uses: actions/upload-artifact@v4
+        with:
+          name: plan
+          path: /mnt/w/plan
+          retention-days: 7
+          overwrite: true
+          if-no-files-found: ignore
+
+  synth1:
+    needs: plan
+    if: ${{ !cancelled() && needs.plan.outputs.has == 'true' }}
+    runs-on: ubuntu-latest
+    timeout-minutes: 355
+    strategy:
+      fail-fast: false
+      max-parallel: 20
+      matrix: ${{ fromJSON(needs.plan.outputs.matrix) }}
+    steps:
+      - run: echo "T0=$(date +%s)" >> "$GITHUB_ENV"
+      - uses: actions/checkout@v4
+      - uses: actions/setup-python@v5
+        with:
+          python-version: "3.12"
+      - run: bash "$CI_SH" gsv-env eval
+      - run: python -m pip install -q -c tests/constraints-gsv-v5.txt python-docx
+      - uses: actions/download-artifact@v4
+        continue-on-error: true
+        with:
+          name: plan
+          path: /mnt/w/plan
+      - uses: actions/cache/restore@v4
+        continue-on-error: true
+        with:
+          path: /mnt/w/oldcache
+          key: narr-${{ matrix.ckey }}-none
+          restore-keys: narr-${{ matrix.ckey }}-
+      - run: python "$GEN" synth --plan /mnt/w/plan/plan.json --sid ${{ matrix.sid }} --shard ${{ matrix.shard }} --wave 1 --pack-dir /mnt/w/vp --old-cache /mnt/w/oldcache --out /mnt/w/out --since "$T0"
+      - uses: actions/upload-artifact@v4
+        if: always()
+        with:
+          name: synth1-${{ matrix.sid }}-${{ matrix.shard }}
+          path: /mnt/w/out
+          retention-days: 7
+          overwrite: true
+          if-no-files-found: ignore
+
+  plan2:
+    needs: [plan, synth1]
+    if: ${{ !cancelled() && needs.plan.outputs.has == 'true' }}
+    runs-on: ubuntu-latest
+    timeout-minutes: 30
+    outputs:
+      matrix: ${{ steps.left.outputs.matrix }}
+      has: ${{ steps.left.outputs.has }}
+    steps:
+      - run: echo "T0=$(date +%s)" >> "$GITHUB_ENV"
+      - uses: actions/checkout@v4
+      - uses: actions/setup-python@v5
+        with:
+          python-version: "3.12"
+      - run: bash "$CI_SH" light-env
+      - uses: actions/download-artifact@v4
+        continue-on-error: true
+        with:
+          name: plan
+          path: /mnt/w/plan
+      - uses: actions/download-artifact@v4
+        continue-on-error: true
+        with:
+          pattern: synth1-*
+          path: /mnt/w/art
+      - id: left
+        run: python "$GEN" leftover --plan /mnt/w/plan/plan.json --art /mnt/w/art --out /mnt/w/plan2
+      - uses: actions/upload-artifact@v4
+        with:
+          name: plan2
+          path: /mnt/w/plan2
+          retention-days: 7
+          overwrite: true
+          if-no-files-found: ignore
+
+  synth2:
+    needs: [plan, plan2]
+    if: ${{ !cancelled() && needs.plan2.outputs.has == 'true' }}
+    runs-on: ubuntu-latest
+    timeout-minutes: 355
+    strategy:
+      fail-fast: false
+      max-parallel: 20
+      matrix: ${{ fromJSON(needs.plan2.outputs.matrix) }}
+    steps:
+      - run: echo "T0=$(date +%s)" >> "$GITHUB_ENV"
+      - uses: actions/checkout@v4
+      - uses: actions/setup-python@v5
+        with:
+          python-version: "3.12"
+      - run: bash "$CI_SH" gsv-env eval
+      - run: python -m pip install -q -c tests/constraints-gsv-v5.txt python-docx
+      - uses: actions/download-artifact@v4
+        continue-on-error: true
+        with:
+          name: plan
+          path: /mnt/w/plan
+      - uses: actions/download-artifact@v4
+        continue-on-error: true
+        with:
+          name: plan2
+          path: /mnt/w/plan2
+      - uses: actions/cache/restore@v4
+        continue-on-error: true
+        with:
+          path: /mnt/w/oldcache
+          key: narr-${{ matrix.ckey }}-none
+          restore-keys: narr-${{ matrix.ckey }}-
+      - run: python "$GEN" synth --plan /mnt/w/plan/plan.json --sid ${{ matrix.sid }} --shard ${{ matrix.shard }} --wave 2 --leftover /mnt/w/plan2/leftover.json --pack-dir /mnt/w/vp --old-cache /mnt/w/oldcache --out /mnt/w/out --since "$T0"
+      - uses: actions/upload-artifact@v4
+        if: always()
+        with:
+          name: synth2-${{ matrix.sid }}-${{ matrix.shard }}
+          path: /mnt/w/out
+          retention-days: 7
+          overwrite: true
+          if-no-files-found: ignore
+
+  assemble:
+    needs: [plan, synth1, plan2, synth2]
+    if: ${{ !cancelled() && needs.plan.outputs.has == 'true' }}
+    runs-on: ubuntu-latest
+    timeout-minutes: 355
+    strategy:
+      fail-fast: false
+      matrix: ${{ fromJSON(needs.plan.outputs.scripts) }}
+    steps:
+      - run: echo "T0=$(date +%s)" >> "$GITHUB_ENV"
+      - uses: actions/checkout@v4
+      - uses: actions/setup-python@v5
+        with:
+          python-version: "3.12"
+      - run: bash "$CI_SH" gsv-env eval
+      - run: python -m pip install -q -c tests/constraints-gsv-v5.txt python-docx
+      - uses: actions/download-artifact@v4
+        continue-on-error: true
+        with:
+          name: plan
+          path: /mnt/w/plan
+      - uses: actions/download-artifact@v4
+        continue-on-error: true
+        with:
+          name: plan2
+          path: /mnt/w/plan2
+      - uses: actions/cache/restore@v4
+        continue-on-error: true
+        with:
+          path: /mnt/w/oldcache
+          key: narr-${{ matrix.ckey }}-none
+          restore-keys: narr-${{ matrix.ckey }}-
+      - uses: actions/download-artifact@v4
+        continue-on-error: true
+        with:
+          pattern: synth*-${{ matrix.sid }}-*
+          path: /mnt/w/art
+      - id: asm
+        run: python "$GEN" assemble --plan /mnt/w/plan/plan.json --leftover /mnt/w/plan2/leftover.json --sid ${{ matrix.sid }} --pack-dir /mnt/w/vp --art /mnt/w/art --old-cache /mnt/w/oldcache --save-cache /mnt/w/newcache --out /mnt/w/result --since "$T0" --budget-min 320
+      - uses: actions/cache/save@v4
+        if: always()
+        continue-on-error: true
+        with:
+          path: /mnt/w/newcache
+          key: narr-${{ matrix.ckey }}-${{ github.run_id }}-${{ github.run_attempt }}
+      - uses: actions/upload-artifact@v4
+        if: always()
+        with:
+          name: result-${{ matrix.sid }}
+          path: /mnt/w/result
+          retention-days: 30
+          overwrite: true
+          if-no-files-found: ignore
+      - run: python "$GEN" release --result /mnt/w/result
+      - if: always()
+        run: bash "$CI_SH" commit "记录：GitHub 生成讲课音频（自动运行）" 生成结果

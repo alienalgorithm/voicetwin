@@ -1,0 +1,49 @@
+name: voice-publish
+
+# 由 research/GitHub生成/gh_gen.py workflow publish 生成（改那里，再运行
+#   python research/GitHub生成/gh_gen.py workflow publish > .github/workflows/voice-publish.yml），不要直接改这个文件。
+#
+# 训练实测（train-real.yml）做完以后跑一次：把那一次运行的编号写进 声音模型/发布.txt 并提交。
+# 下载它打包好的模型（models-warm，保留 10 天）并核对 → 按实测排名第 1 的设置选好模型（cfg_rate 也按它）→
+# 做成只含生成要用的东西的声音包 → 从声音包还原一遍自检 → 发布成 Release（voice-model-<n>，带 sha256）→
+# 声音模型/当前模型.json 记下现在用哪个（narrate.yml 读它）。老师决定：模型公开放、不加密。
+on:
+  push:
+    paths:
+      - "声音模型/发布.txt"
+
+permissions:
+  contents: write
+  actions: read
+
+concurrency:
+  group: voice-publish-${{ github.ref }}
+  cancel-in-progress: false
+
+env:
+  GEN: research/GitHub生成/gh_gen.py
+  CI_SH: research/训练实测/ci.sh
+  GH_TOKEN: ${{ github.token }}
+
+jobs:
+  publish:
+    runs-on: ubuntu-latest
+    timeout-minutes: 300
+    steps:
+      - run: echo "T0=$(date +%s)" >> "$GITHUB_ENV"
+      - uses: actions/checkout@v4
+      - uses: actions/setup-python@v5
+        with:
+          python-version: "3.12"
+      - id: req
+        run: python "$GEN" publish-request
+      - if: steps.req.outputs.run != ''
+        run: bash "$CI_SH" gsv-env eval
+      - if: steps.req.outputs.run != ''
+        run: python "$GEN" fetch-run --run ${{ steps.req.outputs.run }} --name models-warm --dir /mnt/w/dl
+      - if: steps.req.outputs.run != ''
+        run: python "$GEN" publish --run ${{ steps.req.outputs.run }} --cand "${{ steps.req.outputs.cand }}" --restore /mnt/w/dl --results research/训练实测/结果/结果.json --out /mnt/w/vp
+      - if: steps.req.outputs.run != ''
+        run: python "$GEN" release-pack --pack /mnt/w/vp
+      - if: steps.req.outputs.run != ''
+        run: bash "$CI_SH" commit "记录：发布老师的声音模型（GitHub 自动运行）" 声音模型
