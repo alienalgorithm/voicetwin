@@ -80,6 +80,7 @@ case "${1:-}" in
       python research/训练实测/train_exp.py verify --restore "$dir" && exit 0
     done
     echo "::error::$name 重新下载了 3 次还是不全，停下（可以在 GitHub 上「重新运行」这一步）"
+    find "$dir" -type f -printf '%s  %p\n' 2>/dev/null || true   # 下载下来了哪些、各多大（查原因用）
     exit 1
     ;;
   commit)
