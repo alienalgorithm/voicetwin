@@ -2,8 +2,12 @@ name: apply-patch-1211
 
 # 一次性：把 research/训练实测/patch_1211.diff 应用到 claude/gsv-v5（12-11 训练实测接力的修复和记录），
 # 先检查（补丁对得上、Python 能编译、新测试通过）再提交；用完把补丁和这个工作流都删掉。
+# （workflow_dispatch 的工作流要在 master 上才能手动运行，所以用 push 触发）
 on:
-  workflow_dispatch:
+  push:
+    branches: ["claude/gsv-v5"]
+    paths:
+      - ".github/workflows/apply-patch-1211.yml"
 
 permissions:
   contents: write
