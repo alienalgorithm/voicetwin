@@ -1,17 +1,20 @@
 """在 GitHub 的机器上用老师训练好的声音生成讲课音频（老师 2026-12-11：自己电脑上什么都不装，只在 GitHub 上生成；
-训练好的模型可以公开放，不用加密）。
+训练好的模型可以公开放，不用加密；主打中文，不需要补录英文）。
 
 两个工作流（都由本脚本的 workflow 子命令生成，不要手改）：
-  .github/workflows/voice-publish.yml  训练实测（train-real.yml）做完以后跑一次：下载它打包好的模型（models-warm），
-                                       按实测排名第 1 的设置选好模型，做成一个只含生成要用的东西的「声音包」，
-                                       发布到 GitHub 的 Release（voice-model-<n>，带 sha256 清单）。
-                                       触发：把 train-real 那一次运行的编号写进 声音模型/发布.txt 并提交。
+  .github/workflows/voice-publish.yml  训练实测（train-real.yml）做完以后跑一次：
+                                       prepare（下载 models-warm、按中文第一或综合排名选好模型、先做轻度美化校准和临时声音包、
+                                       列出「一模一样」完整校准的全部任务）→ calib1 / calib-plan2 / calib2（最多 20 台并行，
+                                       在真实训练好的模型上做完验证集多版本测速、排序权重校准和 24 条参考录音试听）
+                                       → publish（合并核对全部校准结果，不启动合成引擎，写入完整 calibrated identical 块、
+                                       打成最终声音包并还原自检、发布成 Release voice-model-<n>、更新 声音模型/当前模型.json）。
+                                       触发：把 train-real 那一次运行的编号写进 声音模型/发布.txt 并提交（可另写 候选：中文第一 或 跳过校准）。
   .github/workflows/narrate.yml        把讲稿放进 讲稿/（txt / md / docx / srt）并提交：
                                        plan（用程序自己的讲稿解析切句、分给几台机器）→ synth1（几台同时生成，各自做分到的句子，
                                        结果就是程序自己的逐句缓存 cache/segments）→ plan2 + synth2（第一轮时间不够没做完的句子再分一次）
                                        → assemble（把各台的缓存合在一起，调用和网页、命令行一样的 run_narrate：每句都是生成好的，
-                                       只做整篇再挑一遍、停顿、绝对静音、音量、两个版本、字幕和报告）→ 发布成 Release，
-                                       再把中文的结果小结提交到 生成结果/。
+                                       只做整篇再挑一遍、停顿、绝对静音、音量、未去杂音 / 去杂音 / 轻度美化版本、字幕和报告）
+                                       → 发布成 Release，再把中文的结果小结提交到 生成结果/。
 
 为什么分句以后合起来和一台机器从头做的结果一样：每句的缓存键（engine.py 的 _plan_identical：模型文件、文字、参考录音库的指纹、
 怎么找的设置、每句至少 / 最多试几个、语速、种子……）只和「声音包 + 设置 + 这一句在整篇里的位置」有关；每台机器都还原同一个
@@ -19,8 +22,8 @@
 一模一样；种子也只和句子编号有关（search.py：base_seed + 第几句 × 7919）。合的时候还逐句核对各台机器记下的键和这台算出来的
 键一样（不一样就停下说清楚，不会悄悄重新生成）。
 
-子命令：publish-request / fetch-run / publish / release-pack（发布声音包）；plan / synth / leftover / assemble / release
-（生成讲课音频）；restore / check（还原声音包、检查能不能直接用）；workflow（打印工作流）。
+子命令：publish-request / fetch-run / rank-zh / calib-plan / calib-run / calib-leftover / publish-finalize / publish / release-pack
+（发布声音包与并行校准）；plan / synth / leftover / assemble / release（生成讲课音频）；restore / check（还原声音包、检查）；workflow（打印工作流）。
 本机检查（不用真的 GPT-SoVITS）见 tests/test_gh_gen.py。
 """
 
@@ -75,9 +78,11 @@ WS_EXCLUDE_PREFIX = ("transcripts_备份_",)
 GH_WORK = "/mnt/w/vt"
 GH_SV = "/mnt/w/sv"
 
-DEFAULT_SETTINGS = {"max_candidates": 8, "min_candidates": 4, "max_jobs": 20, "synth_budget_min": 300}
+DEFAULT_SETTINGS = {"max_candidates": 12, "min_candidates": 6, "max_jobs": 20, "synth_budget_min": 300, "beautify": True}
 SETTING_NAMES = {"每句最多试几个版本": "max_candidates", "每句至少试几个版本": "min_candidates",
                  "最多同时用几台机器": "max_jobs", "每台机器最多用多少分钟": "synth_budget_min"}
+BOOL_SETTING_NAMES = {"同时生成轻度美化版本": "beautify"}
+ZH_ALIASES = ("中文第一", "中文", "auto-zh", "zh", "zh-first")
 #: 程序「一模一样」按显卡分的几档（GitHub 的机器没有显卡，是 none；几档都写上，免得哪天认成别的档）
 TIERS = ("high", "mid", "low", "none")
 
@@ -132,6 +137,20 @@ def train_exp() -> Any:
 
 
 # ============================================================================ 设置
+def _parse_bool(v: Any) -> Optional[bool]:
+    if isinstance(v, bool):
+        return v
+    if isinstance(v, (int, float)) and v in (0, 1):
+        return bool(v)
+    if isinstance(v, str):
+        s = v.strip().lower()
+        if s in ("true", "yes", "on", "1", "开", "是", "开启"):
+            return True
+        if s in ("false", "no", "off", "0", "关", "否", "关闭"):
+            return False
+    return None
+
+
 def load_settings(path: Optional[Path] = None) -> Dict[str, Any]:
     """research/GitHub生成/设置.yaml（中文的名字）→ 内部的设置。没写、写错的用默认值。"""
     import yaml
@@ -149,6 +168,11 @@ def load_settings(path: Optional[Path] = None) -> Dict[str, Any]:
             v = None
         if v is not None and v > 0:
             out[key] = v
+    for zh, key in BOOL_SETTING_NAMES.items():
+        if zh in data:
+            b = _parse_bool(data.get(zh))
+            if b is not None:
+                out[key] = b
     out["max_jobs"] = min(int(out["max_jobs"]), 20)       # 免费账号最多同时 20 台
     out["synth_budget_min"] = min(int(out["synth_budget_min"]), 330)
     out["min_candidates"] = min(int(out["min_candidates"]), int(out["max_candidates"]))
@@ -158,7 +182,7 @@ def load_settings(path: Optional[Path] = None) -> Dict[str, Any]:
 def job_cfg(ws: Path, gsv: Optional[Path], sv: Path, pack: Dict[str, Any], settings: Dict[str, Any],
             port: int = 9880) -> Any:
     """生成用的设置：和训练实测一样的整合包设置 + 选定的 cfg_rate + 「一模一样」每句至少 / 最多试几个（GitHub 的机器
-    没有显卡，按设置.yaml）。每台机器都用这同一份（缓存键里有这些设置）。"""
+    没有显卡，按设置.yaml）+ 可选的轻度美化版本 C。每台机器都用这同一份（缓存键里有搜索设置）。"""
     from voicetwin.config import deep_merge, load_config
 
     cfg_rate = pack.get("cfg_rate")
@@ -169,9 +193,11 @@ def job_cfg(ws: Path, gsv: Optional[Path], sv: Path, pack: Dict[str, Any], setti
             "prepare": {"asr": {"engine": "none"}, "proofcheck": "off"},
             "similarity": {"model_dir": str(sv)},
             "backends": {"gptsovits": gcfg},
-            "synth": {"quality": "identical", "tiers": {"identical": {
-                "max_candidates": {t: int(settings["max_candidates"]) for t in TIERS},
-                "min_candidates": {t: int(settings["min_candidates"]) for t in TIERS}}}}}
+            "synth": {"quality": "identical",
+                      "beautify": {"enabled": bool(settings.get("beautify", True))},
+                      "tiers": {"identical": {
+                          "max_candidates": {t: int(settings["max_candidates"]) for t in TIERS},
+                          "min_candidates": {t: int(settings["min_candidates"]) for t in TIERS}}}}}
     extra = pack.get("extra_config") or {}
     if extra:
         over = deep_merge(over, extra)
@@ -662,6 +688,28 @@ def fetch_pack_json(tag: str, dest: Path) -> Dict[str, Any]:
     raise SystemExit(f"下载不了声音包 {tag} 的清单 {PACK_JSON}")
 
 
+def fetch_run_pack(name: str, dest: Path, tries: int = 4) -> Dict[str, Any]:
+    """核对这次运行里下载下来的声音包（base-pack）每一份的字节数和 sha256；不全就用 gh 重新下载。"""
+    dest = Path(dest)
+    man, _parts, problems = check_parts(dest)
+    if not problems:
+        return man
+    run = os.environ.get("GITHUB_RUN_ID")
+    if not run:
+        raise SystemExit("声音包不全（没有 GITHUB_RUN_ID 没法补下）：\n" + "\n".join(problems))
+    for i in range(tries):
+        log(f"{name} 下载得不全（{problems[0]}），第 {i + 1} 次用 gh 重新下载")
+        shutil.rmtree(dest, ignore_errors=True)
+        dest.mkdir(parents=True)
+        r = _gh(["run", "download", run, "-R", _repo(), "-n", name, "-D", str(dest)], check=False)
+        if r.returncode == 0:
+            man, _parts, problems = check_parts(dest)
+            if not problems:
+                return man
+        time.sleep(20 * (i + 1))
+    raise SystemExit(f"{name} 重新下载了 {tries} 次还是不全：\n" + "\n".join(problems))
+
+
 def gh_layout() -> Dict[str, Path]:
     import glob
 
@@ -673,11 +721,168 @@ def layout_roots(layout: Dict[str, Any]) -> Dict[str, Path]:
     return {"ws": Path(layout["work"]) / "workspace" / VOICE, "gsv": layout["gsv"], "sv": Path(layout["sv"])}
 
 
-# ============================================================================ 发布声音包
-def pick_candidate(results: Dict[str, Any], override: str = "") -> Tuple[Any, Optional[Dict[str, Any]]]:
-    """训练实测的排名第 1（结果.json 的 ranking.order[0]，cfg_rate 也按它）；override 是 发布.txt 里明确写的候选（例：s8-g20@1.6）。"""
+# ============================================================================ 发布声音包与中文优先排名
+def _cand_from_row(row: Dict[str, Any]) -> Any:
+    te = train_exp()
+    cid = str(row.get("候选") or "")
+    base = str(row.get("音色LoRA轮数")) == "底模"
+    cfg = row.get("cfg_rate")
+    spec = ("base" if base else f"s{int(row['音色LoRA轮数'])}") + f"-g{int(row['语气GPT轮数'])}"
+    if cfg not in (None, "auto"):
+        spec += f"@{float(cfg):g}"
+    c = te.Cand(spec)
+    if cid and c.id != cid:
+        raise SystemExit(f"候选 {cid} 换算出来是 {c.id}，对不上")
+    return c
+
+
+def _is_zh_alias(text: str) -> bool:
+    return text.strip().lower() in ZH_ALIASES
+
+
+def rank_zh(results: Dict[str, Any], cand_dir: Optional[Path] = None,
+            groups: Sequence[str] = ("zh",)) -> Dict[str, Any]:
+    """按中文句子给训练实测的所有合格候选排名（老师 12-11：以后主打中文，不管英文）。
+
+    有 逐个候选/<cid>.json 时，严格取所有候选共同的中文验证句（group 在 groups 里；若纯中文 0 句则退到 zh+mixed），
+    按时长加权算中文「像你本人 %」、中文错字率（沿用 select.py 的 CER_GATE = 1% 配对重抽样把关）、中文声纹相似度、
+    音调走向和综合分 S；没有逐句明细时退回到 结果.json 的 分组像你本人%.zh。"""
+    import math
+    from voicetwin.synth import select as SEL
+
+    rows = [r for r in (results.get("rows") or []) if r.get("状态") in (None, "ok")]
+    row_by_id = {str(r.get("候选")): r for r in rows if r.get("候选")}
+    detail: Dict[str, Dict[str, Any]] = {}
+    if cand_dir is not None and Path(cand_dir).is_dir():
+        for cid in row_by_id:
+            d = read_json(Path(cand_dir) / f"{cid}.json", None)
+            if isinstance(d, dict) and d.get("status") == "ok" and isinstance((d.get("result") or {}).get("per_item"), dict):
+                detail[cid] = d["result"]["per_item"]
+    if detail:
+        used_groups = tuple(groups)
+        common_all = set.intersection(*(set(pi.keys()) for pi in detail.values()))
+        keys = sorted(k for k in common_all if next(iter(detail.values()))[k].get("group") in used_groups)
+        if not keys and used_groups == ("zh",):
+            used_groups = ("zh", "mixed")
+            keys = sorted(k for k in common_all if next(iter(detail.values()))[k].get("group") in used_groups)
+        if keys:
+            stats_list: List[Dict[str, Any]] = []
+            for cid, pi in detail.items():
+                w_pcts = [(float(pi[k]["pct"]), float(pi[k].get("w") or 1.0)) for k in keys if pi[k].get("pct") is not None]
+                pct = (sum(p * w for p, w in w_pcts) / sum(w for _, w in w_pcts)) if w_pcts else None
+                ss = [float(pi[k]["S"]) for k in keys if pi[k].get("S") is not None]
+                cers = [float(pi[k]["cer"]) for k in keys if pi[k].get("cer") is not None]
+                ms = [pi[k].get("m") or {} for k in keys]
+                tr = [float(m["to_real"]) for m in ms if isinstance(m.get("to_real"), (int, float))]
+                rf = [float(m["r_f0"]) for m in ms if isinstance(m.get("r_f0"), (int, float))]
+                dr = [float(m["dur_ratio"]) for m in ms if isinstance(m.get("dur_ratio"), (int, float)) and m["dur_ratio"] > 0]
+                stats_list.append({
+                    "id": cid, "pct": round(pct, 2) if pct is not None else None,
+                    "S": round(statistics.mean(ss), 4) if ss else float(SEL.FAIL_S),
+                    "cer": round(statistics.mean(cers), 4) if cers else None,
+                    "to_real": round(statistics.mean(tr), 4) if tr else None,
+                    "r_f0": round(statistics.mean(rf), 3) if rf else None,
+                    "rhythm_dev": round(statistics.mean(abs(math.log(x)) for x in dr), 4) if dr else None,
+                    "overall_rank": row_by_id[cid].get("名次"),
+                    "overall_pct": row_by_id[cid].get("像你本人%"),
+                    "per_item": {k: pi[k] for k in keys},
+                })
+            gated: Dict[str, str] = {}
+            with_cer = [x for x in stats_list if x["cer"] is not None]
+            if len(with_cer) > 1:
+                best_c = min(with_cer, key=lambda x: (float(x["cer"]), -float(x["S"])))
+                for x in with_cer:
+                    if x is best_c or float(x["cer"]) - float(best_c["cer"]) <= SEL.CER_GATE:
+                        continue
+                    ck = [k for k in keys if x["per_item"][k].get("cer") is not None and best_c["per_item"][k].get("cer") is not None]
+                    if ck:
+                        lo, _ = SEL._paired_ci([float(x["per_item"][k]["cer"]) for k in ck],
+                                               [float(best_c["per_item"][k]["cer"]) for k in ck])
+                        if lo > 0:
+                            gated[x["id"]] = (f"{x['id']} 中文错字率明显高于 {best_c['id']}"
+                                              f"（{100 * float(x['cer']):.1f}% 对 {100 * float(best_c['cer']):.1f}%，超出误差范围）")
+            has_pct = any(x["pct"] is not None for x in stats_list)
+            ordered = sorted(
+                stats_list,
+                key=lambda x: (x["id"] not in gated, float(x["pct"]) if (has_pct and x["pct"] is not None) else -1e9, float(x["S"])),
+                reverse=True,
+            )
+            tie, ci_p = False, None
+            if len(ordered) >= 2:
+                a, b = ordered[0], ordered[1]
+                if has_pct and all(a["per_item"][k].get("pct") is not None and b["per_item"][k].get("pct") is not None for k in keys):
+                    ci_p = SEL._paired_bootstrap([float(a["per_item"][k]["pct"]) for k in keys],
+                                                 [float(b["per_item"][k]["pct"]) for k in keys])
+                else:
+                    ci_p = SEL._paired_bootstrap([float(a["per_item"][k]["S"]) for k in keys],
+                                                 [float(b["per_item"][k]["S"]) for k in keys])
+                tie = ci_p < SEL.TIE_P
+            clean_rows = [{k: v for k, v in x.items() if k != "per_item"} for x in ordered]
+            return {"groups": list(used_groups), "n_items": len(keys), "order": [x["id"] for x in ordered],
+                    "rows": clean_rows, "gated": gated, "tie": tie, "ci_p": round(ci_p, 4) if ci_p is not None else None,
+                    "source": "per_item"}
+    # 退回：只看 结果.json 汇总行
+    scored = []
+    for r in rows:
+        gmap = r.get("分组像你本人%") or {}
+        zh_pct = gmap.get("zh") if gmap.get("zh") is not None else gmap.get("mixed")
+        if zh_pct is None:
+            zh_pct = r.get("像你本人%")
+        scored.append({"id": str(r["候选"]), "pct": zh_pct, "S": r.get("综合分S"), "cer": r.get("错字率"),
+                       "to_real": r.get("to_real"), "r_f0": r.get("r_f0"), "rhythm_dev": r.get("rhythm_dev"),
+                       "overall_rank": r.get("名次"), "overall_pct": r.get("像你本人%")})
+    scored.sort(key=lambda x: (float(x["pct"]) if x["pct"] is not None else -1e9,
+                               float(x["S"]) if x["S"] is not None else -1e9), reverse=True)
+    return {"groups": list(groups), "n_items": None, "order": [x["id"] for x in scored], "rows": scored,
+            "gated": {}, "tie": None, "ci_p": None, "source": "summary_rows"}
+
+
+def rank_zh_markdown(results: Dict[str, Any], cand_dir: Optional[Path] = None) -> str:
+    """打印纯中文（zh）和中英含中文（zh+mixed）与综合排名的对比表。"""
+    rk_zh = rank_zh(results, cand_dir=cand_dir, groups=("zh",))
+    rk_zm = rank_zh(results, cand_dir=cand_dir, groups=("zh", "mixed"))
+    overall_top = ((results.get("ranking") or {}).get("order") or ["—"])[0]
+    zh_top = (rk_zh.get("order") or ["—"])[0]
+    zm_top = (rk_zm.get("order") or ["—"])[0]
+    L = ["# 中文优先候选对比", "",
+         f"- 综合排名第 1：`{overall_top}`",
+         f"- 纯中文（`{'+'.join(rk_zh['groups'])}`，{rk_zh['n_items'] or '汇总'} 句）第 1：`{zh_top}`"
+         + (f"（相对第 2 名更优概率 {rk_zh['ci_p']:.1%}，{'误差范围内接近' if rk_zh['tie'] else '明显领先'}）"
+            if rk_zh.get("ci_p") is not None else ""),
+         f"- 中文+中英混合（{rk_zm['n_items'] or '汇总'} 句）第 1：`{zm_top}`", "",
+         "## 纯中文排名（前 10）", "",
+         "| 中文名次 | 候选 | 综合名次 | 中文像你本人% | 综合像你本人% | 中文错字率 | 声纹相似度 | 音调走向 | 综合分S | 备注 |",
+         "|---|---|---|---|---|---|---|---|---|---|"]
+    for i, x in enumerate(rk_zh["rows"][:10], 1):
+        pct_s = "—" if x["pct"] is None else f"{float(x['pct']):.2f}%"
+        ov_s = "—" if x.get("overall_pct") is None else f"{float(x['overall_pct']):.1f}%"
+        cer_s = "—" if x.get("cer") is None else f"{100 * float(x['cer']):.1f}%"
+        tr_s = "—" if x.get("to_real") is None else f"{float(x['to_real']):.3f}"
+        rf_s = "—" if x.get("r_f0") is None else f"{float(x['r_f0']):.2f}"
+        s_s = "—" if x.get("S") is None else f"{float(x['S']):.3f}"
+        note = rk_zh["gated"].get(x["id"], "")
+        L.append(f"| {i} | {x['id']} | {x.get('overall_rank') or '—'} | {pct_s} | {ov_s} | {cer_s} | {tr_s} | {rf_s} | {s_s} | {note} |")
+    return "\n".join(L) + "\n"
+
+
+def pick_candidate(results: Dict[str, Any], override: str = "",
+                   cand_dir: Optional[Path] = None) -> Tuple[Any, Optional[Dict[str, Any]]]:
+    """挑选要发布的候选：
+    - override 是具体候选（例：s8-g20@1.6）：直接用它；
+    - override 是「中文第一」/ auto-zh / zh：按 rank_zh 的中文实测第 1 挑；
+    - 空：用 结果.json 的综合排名第 1（ranking.order[0]）。"""
     te = train_exp()
     rows = results.get("rows") or []
+    if override and _is_zh_alias(override):
+        rk = rank_zh(results, cand_dir=cand_dir, groups=("zh",))
+        order = rk.get("order") or []
+        if not order:
+            raise SystemExit("结果.json 里还没有可以按中文排名的候选（训练实测还没做完？）")
+        cid = order[0]
+        row = next((r for r in rows if r.get("候选") == cid), None)
+        if row is None:
+            raise SystemExit(f"结果.json 里找不到中文排名第 1 的 {cid}")
+        return _cand_from_row(row), row
     if override:
         c = te.Cand(override)
         row = next((r for r in rows if r.get("候选") == c.id), None)
@@ -689,15 +894,7 @@ def pick_candidate(results: Dict[str, Any], override: str = "") -> Tuple[Any, Op
     row = next((r for r in rows if r.get("候选") == cid), None)
     if row is None:
         raise SystemExit(f"结果.json 里找不到排名第 1 的 {cid}")
-    base = str(row.get("音色LoRA轮数")) == "底模"
-    cfg = row.get("cfg_rate")
-    spec = ("base" if base else f"s{int(row['音色LoRA轮数'])}") + f"-g{int(row['语气GPT轮数'])}"
-    if cfg not in (None, "auto"):
-        spec += f"@{float(cfg):g}"
-    c = te.Cand(spec)
-    if c.id != cid:
-        raise SystemExit(f"排名第 1 的 {cid} 换算出来是 {c.id}，对不上")
-    return c, row
+    return _cand_from_row(row), row
 
 
 def measured_speed(cand_result: Optional[Dict[str, Any]]) -> Tuple[Dict[str, float], Dict[str, Any]]:
@@ -715,11 +912,8 @@ def measured_speed(cand_result: Optional[Dict[str, Any]]) -> Tuple[Dict[str, flo
 
 def apply_selection(project: Any, backend: Any, cand: Any, row: Optional[Dict[str, Any]], cand_result: Optional[Dict[str, Any]],
                     source: Dict[str, Any]) -> Dict[str, Any]:
-    """在 models.json 里选定这个模型（和网页上挑完模型一样写 selected），再写「一模一样」要的 identical：
-    - 语速：训练实测里这个候选逐句实测的（measured_speed）；
-    - 排序权重：默认的（程序的校准要每句好几个版本，训练实测每句只生成了 1 个，没法校准）；
-    - 参考录音的试听先验：没有（在处理器上要上千次生成），挑参考按参考录音库自己的分数。
-    写好以后 select.identical_stale 是 False：生成前不会再做「一模一样」的小校准（那一步在处理器上要十几个小时）。"""
+    """在 models.json 里选定这个模型（和网页上挑完模型一样写 selected），先写一份初始「一模一样」设置（语速用训练实测的结果）。
+    如果随后跑并行校准（voice-publish 默认开启），finalize_publish_core 会把它升级成带实测排序权重 + 24 条参考录音试听先验的完整版。"""
     from voicetwin.synth import select as SEL
 
     te = train_exp()
@@ -743,7 +937,7 @@ def apply_selection(project: Any, backend: Any, cand: Any, row: Optional[Dict[st
              "note_bias": SEL.NOTE_BIAS, "mini": False, "model_ids": [SEL._weights_sig(backend, sel)],
              "v4": {"trained": False},
              "seeds": {"base": SEL.SEED_BASE, "item_step": SEL.ITEM_SEED_STEP, "ref_step": SEL.REF_SEED_STEP},
-             "note": "GitHub 上发布声音包时写的：语速用训练实测逐句实测的结果；排序权重用默认的；没有试听参考录音",
+             "note": "GitHub 上发布声音包时写的初始设置（未跑完整校准时：语速用训练实测结果，排序权重默认，无参考试听先验）",
              "github": dict(source, candidate=cand.spec)}
     project.update_models(backend.name, {"identical": block})
     if SEL.identical_stale(project, backend):
@@ -751,39 +945,52 @@ def apply_selection(project: Any, backend: Any, cand: Any, row: Optional[Dict[st
     return {"selected": sel, "block": block}
 
 
-def publish_core(cfg: Any, cand: Any, row: Optional[Dict[str, Any]], cand_result: Optional[Dict[str, Any]],
-                 out: Path, layout: Dict[str, Any], settings: Dict[str, Any], source: Dict[str, Any],
-                 extra_config: Optional[Dict[str, Any]] = None, part_bytes: int = PART_BYTES,
-                 self_check: bool = True) -> Dict[str, Any]:
-    """选定模型 → 用程序自己的「一模一样」准备把要准备的都准备好（素材没变时什么都不改）→ 检查 → 打成声音包 →
-    （self_check）把原来的挪开、从声音包还原到同样的位置，再检查一遍能直接用。"""
-    from voicetwin.eval.speaker import SimilarityJudge
+def _calibration_summary(project: Any, backend: Any) -> Dict[str, Any]:
+    """提炼写进 voice-pack.json / Release 说明 / 当前模型.json 的校准摘要（都是实测值）。"""
+    from voicetwin.synth import beautify as BT
     from voicetwin.synth import select as SEL
 
-    project, backend = open_voice(cfg)
-    info = apply_selection(project, backend, cand, row, cand_result, source)
-    judge = None
-    try:
-        judge = SimilarityJudge.for_project(cfg, project)
-    except Exception as exc:  # noqa: BLE001
-        log(f"声纹打分不可用：{exc}")
-    if judge is not None and not getattr(judge, "available", False):
-        judge = None
-    # 和生成前一样的准备（说话习惯、参考录音库；「一模一样」的小校准已经不用做）：要准备的在这里做一次，放进声音包
-    SEL.prepare_identical(cfg, project, backend, judge=judge, use_asr=False)
+    block = SEL.identical_block(project, backend)
+    cal = block.get("calibration") or {}
+    aud = block.get("audition") or {}
+    bt = BT.load_calibration(project.root) or {}
+    return {
+        "calibrated": bool(block.get("calibrated_on_github") or block.get("mini")),
+        "speed": block.get("speed") or {},
+        "weights_adopted": bool(cal.get("adopted")),
+        "weights_version": str(block.get("weights_version") or "default"),
+        "weights_gain": cal.get("gain"),
+        "audition_refs": int(aud.get("n_refs") or 0),
+        "audition_items": int(aud.get("n_items") or 0),
+        "ref_prior_version": str(block.get("ref_prior_version") or ""),
+        "beautify_s_star": bt.get("s_star"),
+    }
+
+
+def _pack_and_self_check(cfg: Any, project: Any, backend: Any, judge: Any, cand: Any, row: Optional[Dict[str, Any]],
+                         out: Path, layout: Dict[str, Any], source: Dict[str, Any],
+                         extra_config: Optional[Dict[str, Any]] = None, part_bytes: int = PART_BYTES,
+                         self_check: bool = True) -> Dict[str, Any]:
+    """检查能直接用 → 打包声音包 → 可选地挪开原目录、还原回来再检查一遍。"""
+    from voicetwin.synth import select as SEL
+
     problems = check_ready(cfg, project, backend, judge)
     if problems:
         raise SystemExit("声音包还不能直接用：\n" + "\n".join(problems))
-    sel = info["selected"]
+    sel = backend.selected_checkpoint()
+    if not sel:
+        raise SystemExit("models.json 里没有选定的模型")
     model_files = [] if cand.base else [Path(sel["sovits"])]
     model_files.append(Path(sel["gpt"]))
     roots = layout_roots(layout)
     entries = pack_entries(roots["ws"], layout.get("gsv"), model_files, roots["sv"])
+    block = SEL.identical_block(project, backend)
+    cal_sum = _calibration_summary(project, backend)
     meta = {"voice": VOICE, "version": backend.main_version, "selected": sel, "candidate": cand.spec,
             "cfg_rate": cand.cfg, "lexicon": project.lexicon_path.read_text(encoding="utf-8")
             if project.lexicon_path.exists() else "",
             "layout": {k: str(v) if v else "" for k, v in layout.items()}, "extra_config": extra_config or {},
-            "speed": info["block"].get("speed"), "source": source, "row": row}
+            "speed": block.get("speed"), "calibration": cal_sum, "source": source, "row": row}
     man = build_pack(entries, out, meta, part_bytes=part_bytes)
     if self_check:
         try:
@@ -812,23 +1019,532 @@ def publish_core(cfg: Any, cand: Any, row: Optional[Dict[str, Any]], cand_result
     return man
 
 
-def parse_publish_request(text: str) -> Tuple[str, str]:
-    """声音模型/发布.txt：训练实测那一次运行的编号（网址里 /runs/ 后面的数字，或者整个网址）；可以再写一行候选（例：s8-g20@1.6），
-    不写就用实测排名第 1 的。"""
-    run, cand = "", ""
+def publish_core(cfg: Any, cand: Any, row: Optional[Dict[str, Any]], cand_result: Optional[Dict[str, Any]],
+                 out: Path, layout: Dict[str, Any], settings: Dict[str, Any], source: Dict[str, Any],
+                 extra_config: Optional[Dict[str, Any]] = None, part_bytes: int = PART_BYTES,
+                 self_check: bool = True) -> Dict[str, Any]:
+    """选定模型 → 用程序自己的「一模一样」准备把要准备的都准备好（含轻度美化一次性校准）→ 检查 → 打成声音包 →
+    （self_check）把原来的挪开、从声音包还原到同样的位置，再检查一遍能直接用。"""
+    from voicetwin.eval.speaker import SimilarityJudge
+    from voicetwin.synth import select as SEL
+
+    project, backend = open_voice(cfg)
+    apply_selection(project, backend, cand, row, cand_result, source)
+    judge = None
+    try:
+        judge = SimilarityJudge.for_project(cfg, project)
+    except Exception as exc:  # noqa: BLE001
+        log(f"声纹打分不可用：{exc}")
+    if judge is not None and not getattr(judge, "available", False):
+        judge = None
+    # 和生成前一样的准备（说话习惯、参考录音库、轻度美化一次性校准）：要准备的在这里做一次，放进声音包
+    SEL.prepare_identical(cfg, project, backend, judge=judge, use_asr=False, beautify=True)
+    return _pack_and_self_check(cfg, project, backend, judge, cand, row, out, layout, source,
+                                extra_config=extra_config, part_bytes=part_bytes, self_check=self_check)
+
+
+def parse_publish_options(text: str) -> Dict[str, Any]:
+    """解析 声音模型/发布.txt：
+    - 训练实测的运行编号（网址里 /runs/ 后面的数字，或纯数字 / 运行编号：...）；
+    - 可选候选：具体候选（例 s8-g20@1.6）或「中文第一」/ auto-zh / zh；不写就用综合排名第 1；
+    - 可选「跳过校准」/「不校准」：跳过 20 台并行「一模一样」完整校准（默认做完整校准）。"""
+    run, cand, skip_calib = "", "", False
     te = train_exp()
     for line in text.splitlines():
         s = line.strip()
         if not s or s.startswith("#"):
+            continue
+        if any(k in s for k in ("跳过校准", "不校准", "校准：跳过", "校准:跳过", "校准：关", "校准:关")):
+            skip_calib = True
             continue
         m = re.search(r"/runs/(\d+)", s) or re.fullmatch(r"(?:运行编号[:：]?\s*)?(\d{6,})", s)
         if m and not run:
             run = m.group(1)
             continue
         tok = s.split("：")[-1].split(":")[-1].strip()
-        if te.SPEC.match(tok) and not cand:
+        if _is_zh_alias(tok) and not cand:
+            cand = "auto-zh"
+        elif te.SPEC.match(tok) and not cand:
             cand = tok
-    return run, cand
+    return {"run": run, "cand": cand, "skip_calib": skip_calib}
+
+
+def parse_publish_request(text: str) -> Tuple[str, str]:
+    """兼容接口：返回 (运行编号, 候选)。"""
+    opt = parse_publish_options(text)
+    return opt["run"], opt["cand"]
+
+
+# ============================================================================ 发布前并行校准（20 台分片做完 _mini_calibration）
+class _CachedAsrSentinel:
+    """只从 select_deep 缓存读取结果时用的占位符（让 job.asr == True 且不必加载 Whisper）。"""
+
+
+def calib_enumerate_jobs(sel: Any, sel_ck: Dict[str, Any]) -> Tuple[Dict[str, Any], List[Dict[str, Any]]]:
+    """按 select._DeepSelect.final + audition 一模一样的规则列出全部校准任务，返回 ({key: _Job}, [任务清单])。"""
+    from voicetwin.eval.speaker import spread_sample
+    from voicetwin.synth import search as S
+    from voicetwin.synth import select as SEL
+    from voicetwin.utils.textutil import normalize_for_cer
+
+    by_key: Dict[str, Any] = {}
+    specs: List[Dict[str, Any]] = []
+
+    def add(j: Any) -> None:
+        if j.key in by_key:
+            return
+        by_key[j.key] = j
+        specs.append({"key": j.key, "stage": j.stage, "item_key": j.item.key, "text": j.item.text,
+                      "ref_id": str(j.ref.get("id") or ""), "ref_j": int(j.ref_j), "n": int(j.n),
+                      "asr": bool(j.asr)})
+
+    # 1) final：每句验证集 × 2 条参考 × 每条 4 个版本（语速 + 排序权重校准）
+    per_ref = max(1, sel.final_n // SEL.FINAL_REFS)
+    for it in sel.items:
+        for ref_j in range(min(SEL.FINAL_REFS, len(it.refs))):
+            add(sel.job("C", sel_ck, it, ref_j, per_ref))
+
+    # 2) audition：前 24 条干净参考录音（每视频最多 3 条）× 6 句验证集 × 每条 4 个版本（参考试听先验）
+    val = [it for it in sel.items if it.kind == "val" and it.real is not None]
+    if len(val) >= SEL.AUDITION_ITEMS:
+        bank = [e for e in sel.pool if e.get("_bank")] or list(sel.pool)
+        refs: List[Dict[str, Any]] = []
+        per_src: Dict[str, int] = {}
+        for e in sorted(bank, key=lambda e: (bool(e.get("tail_bad")), -float(e.get("base") or 0.0), str(e["id"]))):
+            src = str(e.get("source") or "")
+            if per_src.get(src, 0) >= SEL.AUDITION_PER_SOURCE:
+                continue
+            refs.append(e)
+            per_src[src] = per_src.get(src, 0) + 1
+            if len(refs) >= SEL.AUDITION_REFS:
+                break
+        aud_items = spread_sample(val, SEL.AUDITION_ITEMS)
+        base_prior = S.prior_scores(sel.pool, None)
+        n_aux = 3 if getattr(sel.backend, "supports_aux_refs", False) else 0
+        for r_i, ref in enumerate(refs):
+            aux = S.aux_set(ref, sel.pool, base_prior, n_aux)
+            for it in aud_items:
+                if str(ref["id"]) == it.id or normalize_for_cer(str(ref.get("text") or "")) == normalize_for_cer(it.text):
+                    continue
+                add(sel.job("AU", sel_ck, it, r_i, SEL.AUDITION_B, ref=ref, aux=aux))
+    return by_key, specs
+
+
+def assign_calib_shards(jobs: Sequence[Dict[str, Any]], max_jobs: int) -> List[List[str]]:
+    """校准任务分给多台机器：同一个参考录音的任务尽量放在同一台（引擎复用参考特征），按总工作量平均分。"""
+    if not jobs:
+        return []
+    groups: Dict[Tuple[str, str], List[Dict[str, Any]]] = {}
+    for j in jobs:
+        groups.setdefault((str(j["stage"]), str(j["ref_id"])), []).append(j)
+    # 组数太少（例如只有几条参考）时退化为按单条任务切，保证并行度
+    units: List[List[Dict[str, Any]]] = list(groups.values())
+    if len(units) < min(int(max_jobs), len(jobs)):
+        units = [[j] for j in jobs]
+    n = max(1, min(int(max_jobs), len(units)))
+    loads = [0.0] * n
+    buckets: List[List[Dict[str, Any]]] = [[] for _ in range(n)]
+
+    def u_cost(u: List[Dict[str, Any]]) -> float:
+        return sum(float(j.get("n") or 1) * script_cost(str(j.get("text") or "")) for j in u)
+
+    for u in sorted(units, key=lambda x: (-u_cost(x), x[0]["key"])):
+        k = min(range(n), key=lambda i: (loads[i], i))
+        buckets[k].extend(u)
+        loads[k] += u_cost(u)
+    out: List[List[str]] = []
+    for b in buckets:
+        if not b:
+            continue
+        b.sort(key=lambda j: (0 if j["stage"] == "C" else 1, str(j["ref_id"]), str(j["item_key"]), str(j["key"])))
+        out.append([str(j["key"]) for j in b])
+    return out
+
+
+def calib_plan_core(cfg: Any, cand: Any, row: Optional[Dict[str, Any]], cand_result: Optional[Dict[str, Any]],
+                    pack_out: Path, plan_out: Path, layout: Dict[str, Any], settings: Dict[str, Any],
+                    source: Dict[str, Any], skip_calib: bool = False, extra_config: Optional[Dict[str, Any]] = None,
+                    part_bytes: int = PART_BYTES, use_asr: Optional[bool] = None) -> Dict[str, Any]:
+    """prepare 阶段：选定模型 → 做说话习惯 / 参考录音库 / 轻度美化一次性校准 → 打临时声音包 base-pack →
+    枚举全部「一模一样」校准任务并分给最多 20 台机器。"""
+    from voicetwin.eval.speaker import SimilarityJudge
+    from voicetwin.synth import select as SEL
+
+    project, backend = open_voice(cfg)
+    info = apply_selection(project, backend, cand, row, cand_result, source)
+    judge = None
+    try:
+        judge = SimilarityJudge.for_project(cfg, project)
+    except Exception as exc:  # noqa: BLE001
+        log(f"声纹打分不可用：{exc}")
+    if judge is not None and not getattr(judge, "available", False):
+        judge = None
+    SEL.prepare_identical(cfg, project, backend, judge=judge, use_asr=False, beautify=True)
+    # 打包 base-pack（不做破坏性 self_check，后面直接算计划）
+    man = _pack_and_self_check(cfg, project, backend, judge, cand, row, pack_out, layout, source,
+                               extra_config=extra_config, part_bytes=part_bytes, self_check=False)
+    sel_ck = info["selected"]
+    base_speed = dict((info.get("block") or {}).get("speed") or {})
+    plan: Dict[str, Any] = {
+        "kind": "gh_calib_plan", "made": time.strftime("%Y-%m-%d %H:%M:%S"),
+        "candidate": cand.spec, "cand_id": cand.id, "cfg_rate": cand.cfg, "base": bool(cand.base),
+        "selected": sel_ck, "row": row, "source": source, "base_speed": base_speed,
+        "extra_config": extra_config or {}, "has_calib": False, "jobs": [], "shards": [],
+    }
+    if not skip_calib:
+        ds = SEL._DeepSelect(cfg, project, backend, use_asr=use_asr, judge=judge)
+        ds.load(with_tests=False, group_calib=False)
+        if ds.items:
+            _by_key, specs = calib_enumerate_jobs(ds, sel_ck)
+            shards = assign_calib_shards(specs, int(settings.get("max_jobs") or 20))
+            w_sig = SEL._weights_sig(backend, sel_ck)
+            ckey = hashlib.sha1(f"{source.get('train_run', '')}|{cand.id}|{w_sig}|{ds.judge_sig}|{ds.twin_sig}".encode("utf-8")).hexdigest()[:16]
+            plan.update(has_calib=bool(specs), weights_sig=w_sig, judge_sig=ds.judge_sig, twin_sig=ds.twin_sig,
+                        asr=bool(ds.checker is not None), jobs=specs, shards=shards, ckey=ckey,
+                        n_final=sum(1 for j in specs if j["stage"] == "C"),
+                        n_audition=sum(1 for j in specs if j["stage"] == "AU"))
+            log(f"校准计划：{cand.spec} 共 {len(specs)} 项任务（验证集 {plan['n_final']} + 参考试听 {plan['n_audition']}），"
+                f"分给 {len(shards)} 台机器，asr={plan['asr']}")
+        else:
+            log("没有验证集录音，跳过「一模一样」校准")
+    else:
+        log("发布请求指定跳过校准，直接发布声音包")
+    plan_out = Path(plan_out)
+    plan_out.mkdir(parents=True, exist_ok=True)
+    write_json(plan_out / "calib-plan.json", plan)
+    return {"pack": man, "plan": plan}
+
+
+def _copy_select_deep(src: Path, dst: Path) -> int:
+    """把 select_deep 缓存目录里的 *.json 复制到目标位置（跳过临时文件）。"""
+    src, dst = Path(src), Path(dst)
+    if not src.is_dir():
+        return 0
+    n = 0
+    for p in src.rglob("*.json"):
+        if not p.is_file() or p.name.endswith((".tmp", ".part")) or p.name == "last_report.json":
+            continue
+        rel = p.relative_to(src)
+        target = dst / rel
+        if target.exists():
+            continue
+        target.parent.mkdir(parents=True, exist_ok=True)
+        shutil.copy2(p, target)
+        n += 1
+    return n
+
+
+def run_calib_shard(cfg: Any, plan: Dict[str, Any], shard_keys: Sequence[str], out: Path, deadline: float,
+                    info: Dict[str, Any], old_cache: Optional[Path] = None) -> Dict[str, Any]:
+    """一台校准机器：还原旧缓存 → 核对指纹和任务键与 plan 一致 → 只跑分到本台的 _DeepSelect 任务 → 每做完一项立即存盘。"""
+    from voicetwin.synth import select as SEL
+    from voicetwin.utils.log import setup_logging
+    from voicetwin.utils.progress import TaskCancelled, clear_cancel
+
+    setup_logging()
+    project, backend = open_voice(cfg)
+    if old_cache:
+        n = _copy_select_deep(Path(old_cache) / "select_deep", project.cache_dir / "select_deep")
+        log(f"以前的校准缓存：{n} 个文件")
+    out = Path(out)
+    out.mkdir(parents=True, exist_ok=True)
+    info.update(planned=list(shard_keys), done=[], skipped=[], files={}, fresh_seconds={},
+                started=time.strftime("%Y-%m-%d %H:%M:%S"))
+    write_json(out / "calib_done.json", info)
+    sel_ck = backend.selected_checkpoint()
+    if not sel_ck:
+        raise SystemExit("base-pack 里没有选定的模型")
+    want_asr = bool(plan.get("asr"))
+    ds = SEL._DeepSelect(cfg, project, backend, use_asr=None if want_asr else False)
+    ds.load(with_tests=False, group_calib=False)
+    got_sig = SEL._weights_sig(backend, sel_ck)
+    if plan.get("weights_sig") and got_sig != plan["weights_sig"]:
+        raise SystemExit(f"校准机器的模型指纹对不上（{got_sig} ≠ {plan['weights_sig']}），停下")
+    if plan.get("judge_sig") and ds.judge_sig != plan["judge_sig"]:
+        raise SystemExit(f"校准机器的声纹打分指纹对不上（{ds.judge_sig} ≠ {plan['judge_sig']}），停下")
+    if plan.get("twin_sig") and ds.twin_sig != plan["twin_sig"]:
+        raise SystemExit(f"校准机器的说话习惯指纹对不上（{ds.twin_sig} ≠ {plan['twin_sig']}），停下")
+    if bool(ds.checker is not None) != want_asr:
+        raise SystemExit(f"校准机器的识别校验状态和计划不一致（这台 asr={ds.checker is not None}，计划 asr={want_asr}），停下")
+    by_key, _specs = calib_enumerate_jobs(ds, sel_ck)
+    missing_keys = [k for k in shard_keys if k not in by_key]
+    if missing_keys:
+        raise SystemExit(f"校准任务键对不上（计划里有 {len(missing_keys)} 项本台没生成出来，如 {missing_keys[0]}），停下")
+
+    def export_one(key: str, secs: Optional[float]) -> None:
+        src = ds._cache_path(key)
+        if not src.is_file():
+            return
+        rel = src.relative_to(ds.cache_dir).as_posix()
+        dst = out / "select_deep" / rel
+        dst.parent.mkdir(parents=True, exist_ok=True)
+        shutil.copy2(src, dst)
+        info["files"][rel] = [dst.stat().st_size, file_sha256(dst)]
+        if key not in info["done"]:
+            info["done"].append(key)
+        if secs is not None:
+            info["fresh_seconds"][key] = round(secs, 1)
+        write_json(out / "calib_done.json", info)
+
+    todo_jobs = []
+    for k in shard_keys:
+        j = by_key[k]
+        if ds._cache_get(j.key, j.asr) is not None:
+            export_one(j.key, None)
+        else:
+            todo_jobs.append(j)
+    if not todo_jobs:
+        log(f"分到这台机器的 {len(shard_keys)} 项校准任务全都已经在缓存里，不用启动合成引擎")
+        info["stopped"] = ""
+        info["finished"] = time.strftime("%Y-%m-%d %H:%M:%S")
+        write_json(out / "calib_done.json", info)
+        return info
+    if time.time() >= deadline:
+        for j in todo_jobs:
+            info["skipped"].append({"key": j.key, "why": "这台机器的时间到了"})
+        info["stopped"] = "这台机器的时间到了"
+        info["finished"] = time.strftime("%Y-%m-%d %H:%M:%S")
+        write_json(out / "calib_done.json", info)
+        return info
+
+    guard = _Watchdog(deadline)
+    clear_cancel()
+    guard.start()
+    job_secs: List[float] = []
+    try:
+        backend.start()
+        for j in todo_jobs:
+            now = time.time()
+            if now >= deadline:
+                info["skipped"].append({"key": j.key, "why": "这台机器的时间到了"})
+                continue
+            if job_secs and now + 1.15 * statistics.median(job_secs) > deadline:
+                est = statistics.median(job_secs) / 60.0
+                info["skipped"].append({"key": j.key, "why": f"按实测每项约 {est:.0f} 分钟，剩下的时间不够"})
+                continue
+            t0 = time.time()
+            try:
+                ds.run_jobs([j], 0.0, 1.0, f"校准 {j.stage}")
+            except TaskCancelled:
+                info["stopped"] = "时间到了，正在做的这项校准停下"
+                break
+            dt = time.time() - t0
+            if ds._cache_get(j.key, j.asr) is not None:
+                job_secs.append(dt)
+                export_one(j.key, dt)
+            else:
+                info["skipped"].append({"key": j.key, "why": "这项没能生成有效结果"})
+                write_json(out / "calib_done.json", info)
+        else:
+            info["stopped"] = ""
+    finally:
+        guard.halt.set()
+        clear_cancel()
+        try:
+            backend.stop()
+        except Exception:  # noqa: BLE001
+            pass
+        info["finished"] = time.strftime("%Y-%m-%d %H:%M:%S")
+        write_json(out / "calib_done.json", info)
+    return info
+
+
+def load_calib_outputs(art: Path) -> List[Tuple[Path, Dict[str, Any]]]:
+    out = []
+    for p in sorted(Path(art).rglob("calib_done.json")):
+        d = read_json(p, None)
+        if isinstance(d, dict) and d.get("kind") == "gh_calib":
+            out.append((p.parent, d))
+    return out
+
+
+def verify_calib_dir(folder: Path, info: Dict[str, Any]) -> List[str]:
+    problems = []
+    for rel, (size, sha) in (info.get("files") or {}).items():
+        p = Path(folder) / "select_deep" / rel
+        if not p.is_file():
+            problems.append(f"少了 {rel}")
+        elif p.stat().st_size != int(size):
+            problems.append(f"{rel}：字节数不对")
+        elif file_sha256(p) != sha:
+            problems.append(f"{rel}：sha256 不对")
+    return problems
+
+
+def ensure_expected_calib_artifacts(art: Path, expected: Sequence[str], refetch: bool = True) -> None:
+    if not refetch or not expected:
+        return
+    have = {info.get("artifact") for _f, info in load_calib_outputs(art) if info.get("artifact")}
+    for name in expected:
+        if name and name not in have:
+            log(f"没找到校准分片 {name}（可能下载漏了），用 gh 补下一次")
+            refetch_artifact(name, Path(art) / name)
+
+
+def _valid_cached_keys(cache_root: Path, want_asr: bool) -> set:
+    from voicetwin.synth import select as SEL
+
+    found: set = set()
+    sd = Path(cache_root) / "select_deep"
+    if not sd.is_dir():
+        return found
+    for p in sd.rglob("*.json"):
+        if not p.is_file() or p.name == "last_report.json":
+            continue
+        d = read_json(p, None)
+        if isinstance(d, dict) and d.get("version") == SEL.DEEP_VERSION and d.get("rows") and d.get("asr") is bool(want_asr):
+            found.add(p.stem)
+    return found
+
+
+def calib_leftovers(plan: Dict[str, Any], shards: List[Tuple[Path, Dict[str, Any]]], max_jobs: int,
+                    old_cache: Optional[Path] = None) -> Dict[str, Any]:
+    done: set = set()
+    for _f, info in shards:
+        done.update(str(k) for k in (info.get("done") or []))
+    if old_cache and Path(old_cache).is_dir():
+        done.update(_valid_cached_keys(Path(old_cache), bool(plan.get("asr"))))
+    todo = [j for j in (plan.get("jobs") or []) if str(j["key"]) not in done]
+    sub = assign_calib_shards(todo, max_jobs)
+    return {"kind": "gh_calib_leftover", "todo": [str(j["key"]) for j in todo], "shards": sub}
+
+
+def finalize_publish_core(cfg: Any, plan: Dict[str, Any], art: Optional[Path], out: Path, layout: Dict[str, Any],
+                          settings: Dict[str, Any], deadline: float, old_cache: Optional[Path] = None,
+                          save_cache: Optional[Path] = None, refetch: bool = True, self_check: bool = True,
+                          expected_artifacts: Sequence[str] = (), extra_config: Optional[Dict[str, Any]] = None,
+                          part_bytes: int = PART_BYTES) -> Dict[str, Any]:
+    """publish 阶段：合并全部校准分片 → 核对字节数和 sha256 → 用 _DeepSelect 计算完整 calibrated identical
+    （全部命中缓存时绝不启动合成引擎）→ 打包最终声音包并还原自检。"""
+    from voicetwin.eval.speaker import SimilarityJudge
+    from voicetwin.synth import select as SEL
+    from voicetwin.utils.log import setup_logging
+    from voicetwin.utils.progress import TaskCancelled, clear_cancel
+
+    setup_logging()
+    te = train_exp()
+    project, backend = open_voice(cfg)
+    cand = te.Cand(str(plan["candidate"]))
+    row = plan.get("row")
+    source = dict(plan.get("source") or {})
+    judge = None
+    try:
+        judge = SimilarityJudge.for_project(cfg, project)
+    except Exception as exc:  # noqa: BLE001
+        log(f"声纹打分不可用：{exc}")
+    if judge is not None and not getattr(judge, "available", False):
+        judge = None
+
+    if old_cache and Path(old_cache).is_dir():
+        _copy_select_deep(Path(old_cache) / "select_deep", project.cache_dir / "select_deep")
+    shards: List[Tuple[Path, Dict[str, Any]]] = []
+    if plan.get("has_calib") and art is not None and Path(art).is_dir():
+        ensure_expected_calib_artifacts(Path(art), expected_artifacts, refetch=refetch)
+        shards = load_calib_outputs(Path(art))
+        for i, (folder, info) in enumerate(shards):
+            problems = verify_calib_dir(folder, info)
+            if problems and refetch and info.get("artifact"):
+                log(f"校准分片 {info['artifact']} 下载得不全（{problems[0]}），重新下载")
+                for _ in range(3):
+                    if refetch_artifact(info["artifact"], folder):
+                        info2 = read_json(folder / "calib_done.json", info) or info
+                        problems = verify_calib_dir(folder, info2)
+                        if not problems:
+                            shards[i] = (folder, info2)
+                            break
+            if problems:
+                raise SystemExit(f"校准分片 {folder.name} 文件不全：" + "；".join(problems[:5]))
+            _copy_select_deep(folder / "select_deep", project.cache_dir / "select_deep")
+    if save_cache:
+        _copy_select_deep(project.cache_dir / "select_deep", Path(save_cache) / "select_deep")
+
+    if plan.get("has_calib"):
+        sel_ck = backend.selected_checkpoint()
+        if not sel_ck:
+            raise SystemExit("base-pack 里没有选定的模型")
+        want_asr = bool(plan.get("asr"))
+        planned_keys = [str(j["key"]) for j in (plan.get("jobs") or [])]
+        have_keys = _valid_cached_keys(project.cache_dir, want_asr)
+        missing = [k for k in planned_keys if k not in have_keys]
+        secs = [float(v) for _f, info in shards for v in (info.get("fresh_seconds") or {}).values()]
+        per = statistics.median(secs) if secs else 20 * 60.0
+        if missing:
+            left = deadline - time.time() - 30 * 60.0
+            need = per * len(missing)
+            log(f"校准还有 {len(missing)}/{len(planned_keys)} 项未完成，每项约 {per / 60:.0f} 分钟")
+            if need > left:
+                raise SystemExit(f"校准还有 {len(missing)}/{len(planned_keys)} 项没做完，这台机器剩下的时间不够（约需 {need / 60:.0f} 分钟）。"
+                                 "已经完成的校准已存入 GitHub 缓存：在 Actions 里点 Re-run failed jobs 就会接着补做剩下的任务")
+            ds = SEL._DeepSelect(cfg, project, backend, use_asr=None if want_asr else False, judge=judge)
+            ds.load(with_tests=False, group_calib=False)
+            by_key, _ = calib_enumerate_jobs(ds, sel_ck)
+            guard = _Watchdog(deadline)
+            clear_cancel()
+            guard.start()
+            try:
+                backend.start()
+                ds.run_jobs([by_key[k] for k in missing if k in by_key], 0.0, 1.0, "补齐校准")
+            except TaskCancelled:
+                if save_cache:
+                    _copy_select_deep(project.cache_dir / "select_deep", Path(save_cache) / "select_deep")
+                raise SystemExit("补齐剩余校准任务时时间到了。已完成部分已存进 GitHub 缓存，点 Re-run failed jobs 接着做")
+            finally:
+                guard.halt.set()
+                clear_cancel()
+                try:
+                    backend.stop()
+                except Exception:  # noqa: BLE001
+                    pass
+                if save_cache:
+                    _copy_select_deep(project.cache_dir / "select_deep", Path(save_cache) / "select_deep")
+        else:
+            checker = _CachedAsrSentinel() if want_asr else None
+            ds = SEL._DeepSelect(cfg, project, backend, use_asr=None if want_asr else False, judge=judge, checker=checker)
+            ds.load(with_tests=False, group_calib=False)
+
+        # 全部任务都在 cache/select_deep 里：直接算出完整 speed / weights / ref_prior（不启动合成引擎）
+        results = ds.final([sel_ck], 0.0, 0.5, "合并验证集校准")
+        r = results[0]
+        if r["n_items"] and r["failed"] >= r["n_items"]:
+            raise SystemExit("校准汇总时验证集没有有效结果，停下")
+        speed, speed_info = ds.speed(r)
+        speed = {lang: v for lang, v in speed.items() if lang in (speed_info.get("median") or {})}
+        base_speed = dict(plan.get("base_speed") or {})
+        merged_speed = dict(base_speed)
+        merged_speed.update(speed)
+        speed_info = dict(speed_info, applied=dict(merged_speed))
+        cal = ds.calibration(results)
+        aud = ds.audition(sel_ck, 0.5, 1.0, "合并参考录音试听先验")
+        if aud.get("failed"):
+            raise SystemExit("参考录音试听没有任何有效结果，停下")
+        block: Dict[str, Any] = {
+            "version": SEL.IDENTICAL_VERSION, "run_stamp": SEL.run_stamp(project, backend),
+            "selected_stamp": SEL.selected_stamp(backend, sel_ck), "ckpts": [sel_ck],
+            "ranking": [SEL._cid(sel_ck)], "ci_p": None,
+            "speed": merged_speed, "speed_info": speed_info,
+            "weights": cal.get("weights") or {}, "weights_version": cal.get("version") or "default",
+            "calibration": {k: cal.get(k) for k in ("gain", "adopted", "loo", "default_score", "n_groups", "n_items", "why")},
+            "ref_prior": aud.get("prior"), "ref_prior_version": aud.get("version") or "",
+            "audition": {k: aud.get(k) for k in ("n_refs", "n_items", "requests", "skipped", "failed", "unmeasured_refs")},
+            "bank_sig": ds.bank_sig, "items": {"val": len(ds.items), "test": 0},
+            "result": {k: v for k, v in r.items() if k not in ("ckpt", "per_item")},
+            "evaluated_at": time.strftime("%Y-%m-%d %H:%M"), "note_bias": SEL.NOTE_BIAS,
+            "mini": True, "calibrated_on_github": True,
+            "model_ids": [SEL._weights_sig(backend, sel_ck)], "v4": {"trained": False},
+            "seeds": {"base": SEL.SEED_BASE, "item_step": SEL.ITEM_SEED_STEP, "ref_step": SEL.REF_SEED_STEP},
+            "note": f"GitHub 20 机并行完整校准：{SEL._cal_note(cal)}；试听参考 {aud.get('n_refs', 0)} 条",
+            "github": dict(source, candidate=cand.spec),
+        }
+        project.update_models(backend.name, {"identical": block})
+        if SEL.identical_stale(project, backend):
+            raise SystemExit("写入完整校准以后程序仍然判定 identical 是旧的，停下")
+        log(f"完整校准汇总完成：语速 {merged_speed}；{SEL._cal_note(cal)}；试听参考 {aud.get('n_refs', 0)} 条")
+
+    # 确认说话习惯、参考录音库、轻度美化一次性校准都齐备（prepare 已做好时会立刻返回）
+    SEL.prepare_identical(cfg, project, backend, judge=judge, use_asr=False, beautify=True)
+    return _pack_and_self_check(cfg, project, backend, judge, cand, row, out, layout, source,
+                                extra_config=extra_config if extra_config is not None else plan.get("extra_config"),
+                                part_bytes=part_bytes, self_check=self_check)
 
 
 # ============================================================================ 生成：一台机器做分到的几句
@@ -1102,11 +1818,11 @@ def summary_markdown(stem: str, script_rel: str, res: Any, report: Dict[str, Any
     if links:
         L += ["", "## 下载", ""] + [f"- [{k}]({v})" for k, v in links.items()]
     if res.variants:
-        L += ["", "## 两个版本", ""]
+        L += ["", f"## 输出版本（共 {len(res.variants)} 个）", ""]
         for v in res.variants:
             pct = v.get("pct")
-            L.append(f"- {v.get('name')}：像你本人 {'—' if pct is None else f'{pct:.1f}%'}"
-                     + ("（推荐，最终版本就是它）" if v.get("final") else ""))
+            tag_note = "（推荐，最终版本就是它）" if v.get("final") else ("（可选润色，不替换原声）" if v.get("beauty") else "")
+            L.append(f"- {v.get('name')}：像你本人 {'—' if pct is None else f'{pct:.1f}%'}{tag_note}")
     head, rows = wf.narration_table(res.segments)
     L += ["", "## 每一句", "", "| " + " | ".join(head) + " |", "|" + "---|" * len(head)]
     for r in rows:
@@ -1225,11 +1941,21 @@ def run_assemble(cfg: Any, script: Path, script_rel: str, texts: Sequence[str], 
 # ============================================================================ 命令行
 def cmd_publish_request(a: argparse.Namespace) -> int:
     p = ROOT / PUBLISH_FILE
-    run, cand = parse_publish_request(p.read_text(encoding="utf-8") if p.exists() else "")
-    if not run:
+    opt = parse_publish_options(p.read_text(encoding="utf-8") if p.exists() else "")
+    if not opt["run"]:
         log(f"{PUBLISH_FILE} 里没有训练实测那一次运行的编号，这次什么都不做")
-    gh_output("run", run)
-    gh_output("cand", cand)
+    gh_output("run", opt["run"])
+    gh_output("cand", opt["cand"])
+    gh_output("skip_calib", "true" if opt["skip_calib"] else "false")
+    return 0
+
+
+def cmd_rank_zh(a: argparse.Namespace) -> int:
+    results = read_json(Path(a.results), None)
+    if not isinstance(results, dict):
+        raise SystemExit(f"读不了训练实测的结果 {a.results}")
+    cand_dir = Path(a.results).parent / "逐个候选"
+    sys.stdout.write(rank_zh_markdown(results, cand_dir=cand_dir))
     return 0
 
 
@@ -1251,16 +1977,137 @@ def cmd_fetch_run(a: argparse.Namespace) -> int:
     raise SystemExit(f"{a.name} 下载了 4 次还是不全（Artifacts 只保留 10 天：过期了要重新跑训练实测的打分）")
 
 
+def cmd_calib_plan(a: argparse.Namespace) -> int:
+    te = train_exp()
+    if a.restore:
+        te.unpack(Path(a.restore), drop=True)
+    layout = gh_layout() if not a.work else {"work": Path(a.work), "gsv": Path(a.gsv) if a.gsv else None, "sv": Path(a.sv_dir)}
+    results_path = Path(a.results)
+    results = read_json(results_path, None)
+    if not isinstance(results, dict):
+        raise SystemExit(f"读不了训练实测的结果 {results_path}")
+    cand_dir = results_path.parent / "逐个候选"
+    cand, row = pick_candidate(results, a.cand, cand_dir=cand_dir)
+    cand_result = (read_json(cand_dir / f"{cand.id}.json", {}) or {}).get("result")
+    settings = load_settings()
+    extra = json.loads(a.extra_config) if a.extra_config else {}
+    cfg = job_cfg(layout["work"] / "workspace", layout["gsv"], layout["sv"], {"cfg_rate": cand.cfg, "extra_config": extra},
+                  settings, port=a.port)
+    source = {"train_run": a.run, "results_made": results.get("made"), "rank_notes": (results.get("ranking") or {}).get("notes"),
+              "row_pct": (row or {}).get("像你本人%"), "select_mode": "zh" if _is_zh_alias(a.cand or "") else ("override" if a.cand else "overall")}
+    skip = str(a.skip_calib).strip().lower() in ("true", "1", "yes", "on")
+    got = calib_plan_core(cfg, cand, row, cand_result, Path(a.pack_out), Path(a.plan_out), layout, settings, source,
+                          skip_calib=skip, extra_config=extra)
+    plan = got["plan"]
+    matrix = [{"shard": k, "n": len(s)} for k, s in enumerate(plan.get("shards") or [])]
+    gh_output("has_calib", "true" if plan.get("has_calib") and matrix else "false")
+    gh_output("matrix", json.dumps({"include": matrix}, ensure_ascii=False))
+    gh_output("ckey", str(plan.get("ckey") or ""))
+    return 0
+
+
+def cmd_calib_run(a: argparse.Namespace) -> int:
+    plan = read_json(Path(a.plan), {}) or {}
+    settings = load_settings()
+    if a.wave == 1:
+        keys = (plan.get("shards") or [])[a.shard]
+    else:
+        left = read_json(Path(a.leftover), {}) or {}
+        keys = (left.get("shards") or [])[a.shard]
+    since = float(a.since or time.time())
+    budget = float(a.budget_min) if a.budget_min else float(settings.get("synth_budget_min") or 300)
+    deadline = since + budget * 60.0
+    layout = gh_layout() if not a.work else {"work": Path(a.work), "gsv": Path(a.gsv) if a.gsv else None, "sv": Path(a.sv_dir)}
+    pack_dir = Path(a.pack_dir)
+    if not a.no_restore:
+        man = fetch_run_pack("base-pack", pack_dir)
+        restore_pack(pack_dir, layout_roots(layout))
+    else:
+        man = read_json(pack_dir / PACK_JSON, {}) or {}
+    cfg = job_cfg(layout["work"] / "workspace", layout["gsv"], layout["sv"], man, settings, port=a.port)
+    info: Dict[str, Any] = {"kind": "gh_calib", "shard": a.shard, "wave": a.wave,
+                            "artifact": f"cshard{a.wave}-{a.shard}", "setup_seconds": round(time.time() - since, 1)}
+    run_calib_shard(cfg, plan, keys, Path(a.out), deadline, info,
+                    old_cache=Path(a.old_cache) if a.old_cache and Path(a.old_cache).is_dir() else None)
+    log(f"校准分片 {info['artifact']} 完成 {len(info['done'])}/{len(keys)} 项"
+        + (f"；跳过 {len(info['skipped'])} 项" if info["skipped"] else ""))
+    return 0
+
+
+def cmd_calib_leftover(a: argparse.Namespace) -> int:
+    plan = read_json(Path(a.plan), {}) or {}
+    expected = [f"cshard1-{k}" for k in range(len(plan.get("shards") or []))]
+    ensure_expected_calib_artifacts(Path(a.art), expected, refetch=True)
+    shards = load_calib_outputs(Path(a.art))
+    valid_shards: List[Tuple[Path, Dict[str, Any]]] = []
+    for folder, info in shards:
+        problems = verify_calib_dir(folder, info)
+        if problems and info.get("artifact"):
+            log(f"校准分片 {info['artifact']} 下载得不全（{problems[0]}），重新下载")
+            for _ in range(3):
+                if refetch_artifact(info["artifact"], folder):
+                    info2 = read_json(folder / "calib_done.json", info) or info
+                    problems = verify_calib_dir(folder, info2)
+                    if not problems:
+                        info = info2
+                        break
+        if not problems:
+            valid_shards.append((folder, info))
+        else:
+            log(f"校准分片 {folder.name} 核对未通过（{problems[0]}），它负责的任务放进第二轮重做")
+    settings = load_settings()
+    left = calib_leftovers(plan, valid_shards, int(settings.get("max_jobs") or 20),
+                           old_cache=Path(a.old_cache) if a.old_cache and Path(a.old_cache).is_dir() else None)
+    write_json(Path(a.out) / "calib-leftover.json", left)
+    matrix = [{"shard": k, "n": len(s)} for k, s in enumerate(left.get("shards") or [])]
+    if left.get("todo"):
+        log(f"第一轮校准后还剩 {len(left['todo'])} 项，第二轮分给 {len(matrix)} 台机器")
+    else:
+        log("第一轮校准已全部完成，不需要第二轮")
+    gh_output("matrix", json.dumps({"include": matrix}, ensure_ascii=False))
+    gh_output("has", "true" if matrix else "false")
+    return 0
+
+
+def cmd_publish_finalize(a: argparse.Namespace) -> int:
+    plan = read_json(Path(a.plan), {}) or {}
+    settings = load_settings()
+    since = float(a.since or time.time())
+    deadline = since + float(a.budget_min or 300) * 60.0
+    layout = gh_layout() if not a.work else {"work": Path(a.work), "gsv": Path(a.gsv) if a.gsv else None, "sv": Path(a.sv_dir)}
+    pack_dir = Path(a.pack_dir)
+    if not a.no_restore:
+        man = fetch_run_pack("base-pack", pack_dir)
+        restore_pack(pack_dir, layout_roots(layout))
+    else:
+        man = read_json(pack_dir / PACK_JSON, {}) or {}
+    cfg = job_cfg(layout["work"] / "workspace", layout["gsv"], layout["sv"], man, settings, port=a.port)
+    expected = [f"cshard1-{k}" for k in range(len(plan.get("shards") or []))]
+    if a.leftover and Path(a.leftover).is_file():
+        left = read_json(Path(a.leftover), {}) or {}
+        expected += [f"cshard2-{k}" for k in range(len(left.get("shards") or []))]
+    final_man = finalize_publish_core(
+        cfg, plan, Path(a.art) if a.art else None, Path(a.out), layout, settings, deadline,
+        old_cache=Path(a.old_cache) if a.old_cache and Path(a.old_cache).is_dir() else None,
+        save_cache=Path(a.save_cache) if a.save_cache else None,
+        self_check=not a.no_self_check, expected_artifacts=expected,
+    )
+    log(f"最终声音包完成：{final_man.get('candidate')}，{final_man['bytes'] / 1e9:.2f} GB，校准={final_man.get('calibration')}")
+    return 0
+
+
 def cmd_publish(a: argparse.Namespace) -> int:
     te = train_exp()
     if a.restore:
         te.unpack(Path(a.restore), drop=True)
     layout = gh_layout() if not a.work else {"work": Path(a.work), "gsv": Path(a.gsv) if a.gsv else None, "sv": Path(a.sv_dir)}
-    results = read_json(Path(a.results), None)
+    results_path = Path(a.results)
+    results = read_json(results_path, None)
     if not isinstance(results, dict):
-        raise SystemExit(f"读不了训练实测的结果 {a.results}")
-    cand, row = pick_candidate(results, a.cand)
-    cand_result = (read_json(Path(a.results).parent / "逐个候选" / f"{cand.id}.json", {}) or {}).get("result")
+        raise SystemExit(f"读不了训练实测的结果 {results_path}")
+    cand_dir = results_path.parent / "逐个候选"
+    cand, row = pick_candidate(results, a.cand, cand_dir=cand_dir)
+    cand_result = (read_json(cand_dir / f"{cand.id}.json", {}) or {}).get("result")
     settings = load_settings()
     extra = json.loads(a.extra_config) if a.extra_config else {}
     cfg = job_cfg(layout["work"] / "workspace", layout["gsv"], layout["sv"], {"cfg_rate": cand.cfg, "extra_config": extra},
@@ -1285,23 +2132,49 @@ def cmd_release_pack(a: argparse.Namespace) -> int:
     tag = f"{TAG_PREFIX}{n}"
     notes = folder / "notes.md"
     sel = man.get("selected") or {}
+    cal = man.get("calibration") or {}
+    cal_lines = []
+    if cal.get("calibrated"):
+        cal_lines.append(
+            f"- 「一模一样」完整校准（GitHub 并行实测）：语速 {cal.get('speed') or '不调'}；"
+            f"排序权重 {'已采用实测校准（' + str(cal.get('weights_version')) + '）' if cal.get('weights_adopted') else '保持默认'}；"
+            f"已试听参考录音 {cal.get('audition_refs', 0)} 条（版本 {cal.get('ref_prior_version') or '—'}）"
+        )
+    else:
+        cal_lines.append(f"- 语速：{man.get('speed') or '不调'}（本次跳过了参考录音试听与排序权重校准）")
+    if cal.get("beautify_s_star") is not None:
+        cal_lines.append(f"- 轻度美化一次性校准：s* = {cal.get('beautify_s_star')}")
     notes.write_text("\n".join([
         f"# 老师的声音模型（GitHub 上生成讲课音频用）：{tag}", "",
         "老师决定：训练好的声音模型可以公开放在这里，不加密（2026-12-11）。",
         f"- 选定的模型：{man.get('candidate')}（音色 {Path(str(sel.get('sovits'))).name}，语气 {Path(str(sel.get('gpt'))).name}），"
         f"cfg_rate {'auto（官方默认）' if man.get('cfg_rate') is None else man.get('cfg_rate')}；"
         f"来自训练实测第 {((man.get('source') or {}).get('train_run'))} 次运行的实测排名",
+        *cal_lines,
         f"- 一共 {len(parts)} 份、{man.get('bytes', 0) / 1e9:.2f} GB；每一份的 sha256 在 SHA256SUMS.txt 和 {PACK_JSON} 里",
-        "- 里面是：声音分身这个声音的文件夹（素材片段、原始录音、参考录音库、说话习惯、声纹校准、models.json）、"
+        "- 里面是：声音分身这个声音的文件夹（素材片段、原始录音、参考录音库、说话习惯、声纹校准、轻度美化校准、models.json）、"
         "选定的两个模型文件、打分用的声纹模型",
         "- 用法：见仓库里的 research/GitHub生成/说明.md（把讲稿放进 讲稿/ 文件夹提交，GitHub 会自动生成）", ""]),
         encoding="utf-8")
     files = [str(p) for p in parts] + [str(folder / PACK_JSON), str(folder / "SHA256SUMS.txt")]
-    _gh(["release", "create", tag, *files, "-R", _repo(), "--title", f"老师的声音模型 {tag}", "--notes-file", str(notes),
-         "--prerelease", "--target", os.environ.get("GITHUB_SHA", "HEAD")])
+    ok = False
+    for i in range(3):
+        if _gh(["release", "view", tag, "-R", _repo()], check=False).returncode == 0:
+            r = _gh(["release", "upload", tag, *files, "-R", _repo(), "--clobber"], check=False)
+        else:
+            r = _gh(["release", "create", tag, *files, "-R", _repo(), "--title", f"老师的声音模型 {tag}",
+                     "--notes-file", str(notes), "--prerelease", "--target", os.environ.get("GITHUB_SHA", "HEAD")],
+                    check=False)
+        if r.returncode == 0:
+            ok = True
+            break
+        time.sleep(20 * (i + 1))
+    if not ok:
+        raise SystemExit(f"发布声音模型 Release（{tag}）试了 3 次还是没成功")
     write_json(ROOT / CURRENT_FILE, {"tag": tag, "made": man.get("made"), "candidate": man.get("candidate"),
                                      "cfg_rate": man.get("cfg_rate"), "bytes": man.get("bytes"), "parts": len(parts),
-                                     "train_run": (man.get("source") or {}).get("train_run")})
+                                     "train_run": (man.get("source") or {}).get("train_run"),
+                                     "calibration": cal})
     gh_output("tag", tag)
     return 0
 
@@ -1709,10 +2582,11 @@ PUBLISH_HEAD = """name: voice-publish
 # 由 research/GitHub生成/gh_gen.py workflow publish 生成（改那里，再运行
 #   python research/GitHub生成/gh_gen.py workflow publish > .github/workflows/voice-publish.yml），不要直接改这个文件。
 #
-# 训练实测（train-real.yml）做完以后跑一次：把那一次运行的编号写进 声音模型/发布.txt 并提交。
-# 下载它打包好的模型（models-warm，保留 10 天）并核对 → 按实测排名第 1 的设置选好模型（cfg_rate 也按它）→
-# 做成只含生成要用的东西的声音包 → 从声音包还原一遍自检 → 发布成 Release（voice-model-<n>，带 sha256）→
-# 声音模型/当前模型.json 记下现在用哪个（narrate.yml 读它）。老师决定：模型公开放、不加密。
+# 训练实测（train-real.yml）做完以后跑一次：把那一次运行的编号写进 声音模型/发布.txt 并提交（可写 候选：中文第一 或 跳过校准）。
+# prepare（先查编号再装环境 → 下载 models-warm → 选定模型、做轻度美化校准、打临时 base-pack、列出「一模一样」完整校准任务）
+# → calib1 / calib-plan2 / calib2（最多 20 台并行，完成验证集测速 + 排序权重校准 + 24 条参考录音试听，带 GitHub 缓存续跑）
+# → publish（合并核对全部校准结果，不启动合成引擎，写入完整 calibrated identical 块、打最终声音包自检、发布 voice-model-<n>、
+#   提交 声音模型/当前模型.json）。老师决定：模型公开放、不加密。
 on:
   push:
     paths:
@@ -1735,29 +2609,89 @@ jobs:
 """
 
 
+def _restore_calib_cache(cond: str = "") -> List[str]:
+    out = ["      - uses: actions/cache/restore@v4"]
+    if cond:
+        out.append(f"        if: {cond}")
+    return out + ["        continue-on-error: true", "        with:",
+                  "          path: /mnt/w/oldcal", "          key: vcal-${{ needs.prepare.outputs.ckey }}-none",
+                  "          restore-keys: vcal-${{ needs.prepare.outputs.ckey }}-"]
+
+
+def _calib_job(wave: int) -> List[str]:
+    src = "needs.prepare.outputs" if wave == 1 else "needs.calib-plan2.outputs"
+    cond = ("${{ !cancelled() && needs.prepare.result == 'success' && needs.prepare.outputs.has_calib == 'true' }}"
+            if wave == 1 else
+            "${{ !cancelled() && needs.calib-plan2.result == 'success' && needs.calib-plan2.outputs.has == 'true' }}")
+    L = [f"  calib{wave}:", "    needs: prepare" if wave == 1 else "    needs: [prepare, calib-plan2]",
+         f"    if: {cond}",
+         "    runs-on: ubuntu-latest", "    timeout-minutes: 355", "    strategy:", "      fail-fast: false",
+         "      max-parallel: 20", f"      matrix: ${{{{ fromJSON({src}.matrix) }}}}"]
+    L += _setup("gsv-env eval") + _download(name="calib-plan", path="/mnt/w/cplan")
+    if wave == 2:
+        L += _download(name="calib-plan2", path="/mnt/w/cplan2")
+    L += _download(name="base-pack", path="/mnt/w/basepack") + _restore_calib_cache()
+    extra = " --leftover /mnt/w/cplan2/calib-leftover.json" if wave == 2 else ""
+    L += [f"      - run: python \"$GEN\" calib-run --plan /mnt/w/cplan/calib-plan.json --pack-dir /mnt/w/basepack "
+          f"--shard ${{{{ matrix.shard }}}} --wave {wave}{extra} --old-cache /mnt/w/oldcal --out /mnt/w/out --since \"$T0\""]
+    L += _upload(f"cshard{wave}-${{{{ matrix.shard }}}}", "/mnt/w/out") + [""]
+    return L
+
+
 def publish_yaml() -> str:
     # 先读 声音模型/发布.txt（不用装环境）：里面没有运行编号就几秒钟结束，不白下载 6 GB 整合包
-    L = ["  publish:", "    runs-on: ubuntu-latest", "    timeout-minutes: 300", "    steps:",
+    L = ["  prepare:", "    runs-on: ubuntu-latest", "    timeout-minutes: 180", "    outputs:",
+         "      run: ${{ steps.req.outputs.run }}", "      cand: ${{ steps.req.outputs.cand }}",
+         "      has_calib: ${{ steps.cp.outputs.has_calib }}", "      matrix: ${{ steps.cp.outputs.matrix }}",
+         "      ckey: ${{ steps.cp.outputs.ckey }}",
+         "    steps:",
          "      - run: echo \"T0=$(date +%s)\" >> \"$GITHUB_ENV\"", "      - uses: actions/checkout@v4",
          "      - uses: actions/setup-python@v5", "        with:", "          python-version: \"3.12\"",
          "      - id: req", "        run: python \"$GEN\" publish-request",
          "      - if: steps.req.outputs.run != ''", "        run: bash \"$CI_SH\" gsv-env eval",
          "      - if: steps.req.outputs.run != ''",
          "        run: python \"$GEN\" fetch-run --run ${{ steps.req.outputs.run }} --name models-warm --dir /mnt/w/dl",
-         "      - if: steps.req.outputs.run != ''",
-         "        run: python \"$GEN\" publish --run ${{ steps.req.outputs.run }} --cand \"${{ steps.req.outputs.cand }}\" "
-         "--restore /mnt/w/dl --results research/训练实测/结果/结果.json --out /mnt/w/vp",
-         "      - if: steps.req.outputs.run != ''",
-         "        run: python \"$GEN\" release-pack --pack /mnt/w/vp",
-         "      - if: steps.req.outputs.run != ''",
-         "        run: bash \"$CI_SH\" commit \"记录：发布老师的声音模型（GitHub 自动运行）\" 声音模型"]
+         "      - id: cp", "        if: steps.req.outputs.run != ''",
+         "        run: python \"$GEN\" calib-plan --run ${{ steps.req.outputs.run }} --cand \"${{ steps.req.outputs.cand }}\" "
+         "--skip-calib \"${{ steps.req.outputs.skip_calib }}\" --restore /mnt/w/dl "
+         "--results research/训练实测/结果/结果.json --pack-out /mnt/w/basepack --plan-out /mnt/w/cplan"]
+    L += _upload("base-pack", "/mnt/w/basepack", cond="steps.req.outputs.run != ''", days=2)
+    L += _upload("calib-plan", "/mnt/w/cplan", cond="steps.req.outputs.run != ''", days=7) + [""]
+    L += _calib_job(1)
+    L += ["  calib-plan2:", "    needs: [prepare, calib1]",
+          "    if: ${{ !cancelled() && needs.prepare.result == 'success' && needs.prepare.outputs.has_calib == 'true' }}",
+          "    runs-on: ubuntu-latest", "    timeout-minutes: 30", "    outputs:",
+          "      matrix: ${{ steps.left.outputs.matrix }}", "      has: ${{ steps.left.outputs.has }}"]
+    L += _setup("light-env") + _download(name="calib-plan", path="/mnt/w/cplan") + \
+        _download(pattern="cshard1-*", path="/mnt/w/art") + _restore_calib_cache()
+    L += ["      - id: left",
+          "        run: python \"$GEN\" calib-leftover --plan /mnt/w/cplan/calib-plan.json --art /mnt/w/art "
+          "--old-cache /mnt/w/oldcal --out /mnt/w/cplan2"]
+    L += _upload("calib-plan2", "/mnt/w/cplan2", cond="") + [""]
+    L += _calib_job(2)
+    L += ["  publish:", "    needs: [prepare, calib1, calib-plan2, calib2]",
+          "    if: ${{ !cancelled() && needs.prepare.result == 'success' && needs.prepare.outputs.run != '' }}",
+          "    runs-on: ubuntu-latest", "    timeout-minutes: 355"]
+    L += _setup("gsv-env eval") + _download(name="calib-plan", path="/mnt/w/cplan") + \
+        _download(name="calib-plan2", path="/mnt/w/cplan2") + _download(name="base-pack", path="/mnt/w/basepack") + \
+        _download(pattern="cshard*-*", path="/mnt/w/art") + \
+        _restore_calib_cache(cond="needs.prepare.outputs.ckey != ''")
+    L += ["      - run: python \"$GEN\" publish-finalize --plan /mnt/w/cplan/calib-plan.json "
+          "--leftover /mnt/w/cplan2/calib-leftover.json --pack-dir /mnt/w/basepack --art /mnt/w/art "
+          "--old-cache /mnt/w/oldcal --save-cache /mnt/w/newcal --out /mnt/w/vp --since \"$T0\" --budget-min 300",
+          "      - uses: actions/cache/save@v4", "        if: always() && needs.prepare.outputs.ckey != ''",
+          "        continue-on-error: true", "        with:",
+          "          path: /mnt/w/newcal", "          key: vcal-${{ needs.prepare.outputs.ckey }}-${{ github.run_id }}-${{ github.run_attempt }}",
+          "      - run: python \"$GEN\" release-pack --pack /mnt/w/vp",
+          "      - run: bash \"$CI_SH\" commit \"记录：发布老师的声音模型（GitHub 自动运行）\" 声音模型"]
     return PUBLISH_HEAD + "\n".join(L) + "\n"
 
 
 def main(argv: Optional[List[str]] = None) -> int:
     ap = argparse.ArgumentParser(description=__doc__, formatter_class=argparse.RawDescriptionHelpFormatter)
-    ap.add_argument("cmd", choices=["publish-request", "fetch-run", "publish", "release-pack", "restore", "check", "plan",
-                                    "synth", "leftover", "assemble", "release", "workflow"])
+    ap.add_argument("cmd", choices=["publish-request", "fetch-run", "rank-zh", "calib-plan", "calib-run",
+                                    "calib-leftover", "publish-finalize", "publish", "release-pack", "restore",
+                                    "check", "plan", "synth", "leftover", "assemble", "release", "workflow"])
     ap.add_argument("what", nargs="?", default="", help="workflow：narrate 或 publish")
     ap.add_argument("--work", default="", help="（本机检查用）工作文件夹；不写就是 GitHub 上的 /mnt/w/vt")
     ap.add_argument("--gsv", default="", help="（本机检查用）整合包文件夹")
@@ -1767,9 +2701,12 @@ def main(argv: Optional[List[str]] = None) -> int:
     ap.add_argument("--run", default="", help="train-real 那一次运行的编号")
     ap.add_argument("--name", default="models-warm")
     ap.add_argument("--dir", default="/mnt/w/dl")
-    ap.add_argument("--cand", default="", help="不用排名第 1、明确指定的候选（例：s8-g20@1.6）")
-    ap.add_argument("--restore", default="", help="publish：先还原这个文件夹里训练实测打包好的模型（models-warm）")
+    ap.add_argument("--cand", default="", help="不用排名第 1、明确指定的候选（例：s8-g20@1.6 或 中文第一）")
+    ap.add_argument("--skip-calib", default="false", help="true 时跳过 20 台并行「一模一样」完整校准")
+    ap.add_argument("--restore", default="", help="publish / calib-plan：先还原训练实测打包好的模型（models-warm）")
     ap.add_argument("--results", default=str(ROOT / "research" / "训练实测" / "结果" / "结果.json"))
+    ap.add_argument("--pack-out", default="/mnt/w/basepack")
+    ap.add_argument("--plan-out", default="/mnt/w/cplan")
     ap.add_argument("--out", default="/mnt/w/out")
     ap.add_argument("--no-self-check", action="store_true")
     ap.add_argument("--pack", default="/mnt/w/vp")
@@ -1788,14 +2725,16 @@ def main(argv: Optional[List[str]] = None) -> int:
     ap.add_argument("--result", default="/mnt/w/result")
     ap.add_argument("--since", type=float, default=0.0, help="这台机器开始的时间（秒），时间预算从这里算")
     ap.add_argument("--budget-min", type=float, default=0.0,
-                    help="最晚在开始以后多少分钟停（synth 不写就按 设置.yaml；assemble 不写是 320）")
+                    help="最晚在开始以后多少分钟停（synth / calib-run 不写就按 设置.yaml；assemble 不写是 320）")
     a = ap.parse_args(argv)
     if a.cmd == "workflow":
         sys.stdout.write(publish_yaml() if a.what == "publish" else narrate_yaml())
         return 0
-    return {"publish-request": cmd_publish_request, "fetch-run": cmd_fetch_run, "publish": cmd_publish,
-            "release-pack": cmd_release_pack, "restore": cmd_restore, "check": cmd_check, "plan": cmd_plan,
-            "synth": cmd_synth, "leftover": cmd_leftover, "assemble": cmd_assemble, "release": cmd_release}[a.cmd](a)
+    return {"publish-request": cmd_publish_request, "fetch-run": cmd_fetch_run, "rank-zh": cmd_rank_zh,
+            "calib-plan": cmd_calib_plan, "calib-run": cmd_calib_run, "calib-leftover": cmd_calib_leftover,
+            "publish-finalize": cmd_publish_finalize, "publish": cmd_publish, "release-pack": cmd_release_pack,
+            "restore": cmd_restore, "check": cmd_check, "plan": cmd_plan, "synth": cmd_synth,
+            "leftover": cmd_leftover, "assemble": cmd_assemble, "release": cmd_release}[a.cmd](a)
 
 
 if __name__ == "__main__":
