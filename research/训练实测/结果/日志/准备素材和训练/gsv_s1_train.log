@@ -1,0 +1,38 @@
+
+===== 2026-12-12 11:08:41 训练语气和节奏 =====
+命令：/opt/hostedtoolcache/Python/3.12.16/x64/bin/python3.12 -s GPT_SoVITS/s1_train.py --config_file /mnt/w/vt/workspace/老师/models/gptsovits/tmp_s1.yaml
+目录：/mnt/w/g/GPT-SoVITS-v5-20261006nvidia50x0
+Seed set to 1234
+GPU available: False, used: False
+TPU available: False, using: 0 TPU cores
+💡 Tip: For seamless cloud logging and experiment tracking, try installing [litlogger](https://pypi.org/project/litlogger/) to enable LitLogger, which logs metrics and artifacts automatically to the Lightning Experiments platform.
+<All keys matched successfully>
+ckpt_path: None
+semantic_data_len: 1198
+phoneme_data_len: 1198
+                 item_name                                     semantic_audio
+0     0006_769708_0000.wav  520 271 234 41 644 482 24 735 601 378 87 81 96...
+1     0006_769708_0001.wav  520 234 146 597 771 87 778 966 588 705 124 425...
+2     0006_769708_0002.wav  54 149 150 34 772 268 159 516 476 803 932 966 ...
+3     0006_769708_0003.wav  54 505 1017 694 419 889 308 901 63 117 119 466...
+4     0006_769708_0004.wav  520 72 98 69 794 836 733 597 850 454 352 670 7...
+...                    ...                                                ...
+1193   yet_ae6384_0005.wav  520 271 271 234 492 886 727 839 729 143 805 42...
+1194   yet_ae6384_0006.wav  520 271 53 271 234 913 992 772 27 482 211 302 ...
+1195   yet_ae6384_0007.wav  520 271 234 41 902 454 319 176 80 38 390 1001 ...
+1196   yet_ae6384_0008.wav  520 271 271 72 269 718 713 414 336 443 877 877...
+1197   yet_ae6384_0009.wav  520 271 271 505 185 795 11 147 300 820 836 951...
+[1198 rows x 2 columns]
+dataset.__len__(): 1198
+┏━━━┳━━━━━━━┳━━━━━━━━━━━━━━━━━━━━━━┳━━━━━━━━┳━━━━━━━┳━━━━━━━┓
+┃   ┃ Name  ┃ Type                 ┃ Params ┃ Mode  ┃ FLOPs ┃
+┡━━━╇━━━━━━━╇━━━━━━━━━━━━━━━━━━━━━━╇━━━━━━━━╇━━━━━━━╇━━━━━━━┩
+│ 0 │ model │ Text2SemanticDecoder │ 77.6 M │ train │     0 │
+└───┴───────┴──────────────────────┴────────┴───────┴───────┘
+Trainable params: 77.6 M
+Non-trainable params: 0
+Total params: 77.6 M
+Total estimated model params size (MB): 310.426
+Modules in train mode: 257
+Modules in eval mode: 0
+Total FLOPs: 0
