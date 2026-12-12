@@ -3,10 +3,11 @@ name: voice-publish
 # 由 research/GitHub生成/gh_gen.py workflow publish 生成（改那里，再运行
 #   python research/GitHub生成/gh_gen.py workflow publish > .github/workflows/voice-publish.yml），不要直接改这个文件。
 #
-# 训练实测（train-real.yml）做完以后跑一次：把那一次运行的编号写进 声音模型/发布.txt 并提交。
-# 下载它打包好的模型（models-warm，保留 10 天）并核对 → 按实测排名第 1 的设置选好模型（cfg_rate 也按它）→
-# 做成只含生成要用的东西的声音包 → 从声音包还原一遍自检 → 发布成 Release（voice-model-<n>，带 sha256）→
-# 声音模型/当前模型.json 记下现在用哪个（narrate.yml 读它）。老师决定：模型公开放、不加密。
+# 训练实测（train-real.yml）做完以后跑一次：把那一次运行的编号写进 声音模型/发布.txt 并提交（可写 候选：中文第一 或 跳过校准）。
+# prepare（先查编号再装环境 → 下载 models-warm → 选定模型、做轻度美化校准、打临时 base-pack、列出「一模一样」完整校准任务）
+# → calib1 / calib-plan2 / calib2（最多 20 台并行，完成验证集测速 + 排序权重校准 + 24 条参考录音试听，带 GitHub 缓存续跑）
+# → publish（合并核对全部校准结果，不启动合成引擎，写入完整 calibrated identical 块、打最终声音包自检、发布 voice-model-<n>、
+#   提交 声音模型/当前模型.json）。老师决定：模型公开放、不加密。
 on:
   push:
     paths:
@@ -26,9 +27,15 @@ env:
   GH_TOKEN: ${{ github.token }}
 
 jobs:
-  publish:
+  prepare:
     runs-on: ubuntu-latest
-    timeout-minutes: 300
+    timeout-minutes: 180
+    outputs:
+      run: ${{ steps.req.outputs.run }}
+      cand: ${{ steps.req.outputs.cand }}
+      has_calib: ${{ steps.cp.outputs.has_calib }}
+      matrix: ${{ steps.cp.outputs.matrix }}
+      ckey: ${{ steps.cp.outputs.ckey }}
     steps:
       - run: echo "T0=$(date +%s)" >> "$GITHUB_ENV"
       - uses: actions/checkout@v4
@@ -41,9 +48,201 @@ jobs:
         run: bash "$CI_SH" gsv-env eval
       - if: steps.req.outputs.run != ''
         run: python "$GEN" fetch-run --run ${{ steps.req.outputs.run }} --name models-warm --dir /mnt/w/dl
-      - if: steps.req.outputs.run != ''
-        run: python "$GEN" publish --run ${{ steps.req.outputs.run }} --cand "${{ steps.req.outputs.cand }}" --restore /mnt/w/dl --results research/训练实测/结果/结果.json --out /mnt/w/vp
-      - if: steps.req.outputs.run != ''
-        run: python "$GEN" release-pack --pack /mnt/w/vp
-      - if: steps.req.outputs.run != ''
-        run: bash "$CI_SH" commit "记录：发布老师的声音模型（GitHub 自动运行）" 声音模型
+      - id: cp
+        if: steps.req.outputs.run != ''
+        run: python "$GEN" calib-plan --run ${{ steps.req.outputs.run }} --cand "${{ steps.req.outputs.cand }}" --skip-calib "${{ steps.req.outputs.skip_calib }}" --restore /mnt/w/dl --results research/训练实测/结果/结果.json --pack-out /mnt/w/basepack --plan-out /mnt/w/cplan
+      - uses: actions/upload-artifact@v4
+        if: steps.req.outputs.run != ''
+        with:
+          name: base-pack
+          path: /mnt/w/basepack
+          retention-days: 2
+          overwrite: true
+          if-no-files-found: ignore
+      - uses: actions/upload-artifact@v4
+        if: steps.req.outputs.run != ''
+        with:
+          name: calib-plan
+          path: /mnt/w/cplan
+          retention-days: 7
+          overwrite: true
+          if-no-files-found: ignore
+
+  calib1:
+    needs: prepare
+    if: ${{ !cancelled() && needs.prepare.result == 'success' && needs.prepare.outputs.has_calib == 'true' }}
+    runs-on: ubuntu-latest
+    timeout-minutes: 355
+    strategy:
+      fail-fast: false
+      max-parallel: 20
+      matrix: ${{ fromJSON(needs.prepare.outputs.matrix) }}
+    steps:
+      - run: echo "T0=$(date +%s)" >> "$GITHUB_ENV"
+      - uses: actions/checkout@v4
+      - uses: actions/setup-python@v5
+        with:
+          python-version: "3.12"
+      - run: bash "$CI_SH" gsv-env eval
+      - uses: actions/download-artifact@v4
+        continue-on-error: true
+        with:
+          name: calib-plan
+          path: /mnt/w/cplan
+      - uses: actions/download-artifact@v4
+        continue-on-error: true
+        with:
+          name: base-pack
+          path: /mnt/w/basepack
+      - uses: actions/cache/restore@v4
+        continue-on-error: true
+        with:
+          path: /mnt/w/oldcal
+          key: vcal-${{ needs.prepare.outputs.ckey }}-none
+          restore-keys: vcal-${{ needs.prepare.outputs.ckey }}-
+      - run: python "$GEN" calib-run --plan /mnt/w/cplan/calib-plan.json --pack-dir /mnt/w/basepack --shard ${{ matrix.shard }} --wave 1 --old-cache /mnt/w/oldcal --out /mnt/w/out --since "$T0"
+      - uses: actions/upload-artifact@v4
+        if: always()
+        with:
+          name: cshard1-${{ matrix.shard }}
+          path: /mnt/w/out
+          retention-days: 7
+          overwrite: true
+          if-no-files-found: ignore
+
+  calib-plan2:
+    needs: [prepare, calib1]
+    if: ${{ !cancelled() && needs.prepare.result == 'success' && needs.prepare.outputs.has_calib == 'true' }}
+    runs-on: ubuntu-latest
+    timeout-minutes: 30
+    outputs:
+      matrix: ${{ steps.left.outputs.matrix }}
+      has: ${{ steps.left.outputs.has }}
+    steps:
+      - run: echo "T0=$(date +%s)" >> "$GITHUB_ENV"
+      - uses: actions/checkout@v4
+      - uses: actions/setup-python@v5
+        with:
+          python-version: "3.12"
+      - run: bash "$CI_SH" light-env
+      - uses: actions/download-artifact@v4
+        continue-on-error: true
+        with:
+          name: calib-plan
+          path: /mnt/w/cplan
+      - uses: actions/download-artifact@v4
+        continue-on-error: true
+        with:
+          pattern: cshard1-*
+          path: /mnt/w/art
+      - uses: actions/cache/restore@v4
+        continue-on-error: true
+        with:
+          path: /mnt/w/oldcal
+          key: vcal-${{ needs.prepare.outputs.ckey }}-none
+          restore-keys: vcal-${{ needs.prepare.outputs.ckey }}-
+      - id: left
+        run: python "$GEN" calib-leftover --plan /mnt/w/cplan/calib-plan.json --art /mnt/w/art --old-cache /mnt/w/oldcal --out /mnt/w/cplan2
+      - uses: actions/upload-artifact@v4
+        with:
+          name: calib-plan2
+          path: /mnt/w/cplan2
+          retention-days: 7
+          overwrite: true
+          if-no-files-found: ignore
+
+  calib2:
+    needs: [prepare, calib-plan2]
+    if: ${{ !cancelled() && needs.calib-plan2.result == 'success' && needs.calib-plan2.outputs.has == 'true' }}
+    runs-on: ubuntu-latest
+    timeout-minutes: 355
+    strategy:
+      fail-fast: false
+      max-parallel: 20
+      matrix: ${{ fromJSON(needs.calib-plan2.outputs.matrix) }}
+    steps:
+      - run: echo "T0=$(date +%s)" >> "$GITHUB_ENV"
+      - uses: actions/checkout@v4
+      - uses: actions/setup-python@v5
+        with:
+          python-version: "3.12"
+      - run: bash "$CI_SH" gsv-env eval
+      - uses: actions/download-artifact@v4
+        continue-on-error: true
+        with:
+          name: calib-plan
+          path: /mnt/w/cplan
+      - uses: actions/download-artifact@v4
+        continue-on-error: true
+        with:
+          name: calib-plan2
+          path: /mnt/w/cplan2
+      - uses: actions/download-artifact@v4
+        continue-on-error: true
+        with:
+          name: base-pack
+          path: /mnt/w/basepack
+      - uses: actions/cache/restore@v4
+        continue-on-error: true
+        with:
+          path: /mnt/w/oldcal
+          key: vcal-${{ needs.prepare.outputs.ckey }}-none
+          restore-keys: vcal-${{ needs.prepare.outputs.ckey }}-
+      - run: python "$GEN" calib-run --plan /mnt/w/cplan/calib-plan.json --pack-dir /mnt/w/basepack --shard ${{ matrix.shard }} --wave 2 --leftover /mnt/w/cplan2/calib-leftover.json --old-cache /mnt/w/oldcal --out /mnt/w/out --since "$T0"
+      - uses: actions/upload-artifact@v4
+        if: always()
+        with:
+          name: cshard2-${{ matrix.shard }}
+          path: /mnt/w/out
+          retention-days: 7
+          overwrite: true
+          if-no-files-found: ignore
+
+  publish:
+    needs: [prepare, calib1, calib-plan2, calib2]
+    if: ${{ !cancelled() && needs.prepare.result == 'success' && needs.prepare.outputs.run != '' }}
+    runs-on: ubuntu-latest
+    timeout-minutes: 355
+    steps:
+      - run: echo "T0=$(date +%s)" >> "$GITHUB_ENV"
+      - uses: actions/checkout@v4
+      - uses: actions/setup-python@v5
+        with:
+          python-version: "3.12"
+      - run: bash "$CI_SH" gsv-env eval
+      - uses: actions/download-artifact@v4
+        continue-on-error: true
+        with:
+          name: calib-plan
+          path: /mnt/w/cplan
+      - uses: actions/download-artifact@v4
+        continue-on-error: true
+        with:
+          name: calib-plan2
+          path: /mnt/w/cplan2
+      - uses: actions/download-artifact@v4
+        continue-on-error: true
+        with:
+          name: base-pack
+          path: /mnt/w/basepack
+      - uses: actions/download-artifact@v4
+        continue-on-error: true
+        with:
+          pattern: cshard*-*
+          path: /mnt/w/art
+      - uses: actions/cache/restore@v4
+        if: needs.prepare.outputs.ckey != ''
+        continue-on-error: true
+        with:
+          path: /mnt/w/oldcal
+          key: vcal-${{ needs.prepare.outputs.ckey }}-none
+          restore-keys: vcal-${{ needs.prepare.outputs.ckey }}-
+      - run: python "$GEN" publish-finalize --plan /mnt/w/cplan/calib-plan.json --leftover /mnt/w/cplan2/calib-leftover.json --pack-dir /mnt/w/basepack --art /mnt/w/art --old-cache /mnt/w/oldcal --save-cache /mnt/w/newcal --out /mnt/w/vp --since "$T0" --budget-min 300
+      - uses: actions/cache/save@v4
+        if: always() && needs.prepare.outputs.ckey != ''
+        continue-on-error: true
+        with:
+          path: /mnt/w/newcal
+          key: vcal-${{ needs.prepare.outputs.ckey }}-${{ github.run_id }}-${{ github.run_attempt }}
+      - run: python "$GEN" release-pack --pack /mnt/w/vp
+      - run: bash "$CI_SH" commit "记录：发布老师的声音模型（GitHub 自动运行）" 声音模型

@@ -1,0 +1,62 @@
+name: apply-gh-gen-1212
+
+on:
+  push:
+    paths:
+      - ".github/workflows/apply-gh-gen-1212.yml"
+
+permissions:
+  contents: write
+
+jobs:
+  apply:
+    runs-on: ubuntu-latest
+    timeout-minutes: 10
+    steps:
+      - uses: actions/checkout@v4
+        with:
+          fetch-depth: 0
+      - uses: actions/setup-python@v5
+        with:
+          python-version: "3.12"
+      - name: Decode, apply diff, verify exact SHA-256
+        run: |
+          python - <<'PY'
+          import base64, gzip, hashlib, subprocess
+          from pathlib import Path
+
+          b64 = Path("research/GitHub生成/_tmp/update_1212.diff.gz.b64").read_text(encoding="ascii")
+          raw = gzip.decompress(base64.b64decode(b64))
+          want_raw = "fea197e2de2032025abbe28c029ac2cd407af315a65e8f06d86c4ccf3adf9f7e"
+          got_raw = hashlib.sha256(raw).hexdigest()
+          assert got_raw == want_raw, f"raw diff sha mismatch: {got_raw} != {want_raw}"
+          Path("/tmp/update_1212.diff").write_bytes(raw)
+          subprocess.run(["git", "apply", "--check", "/tmp/update_1212.diff"], check=True)
+          subprocess.run(["git", "apply", "/tmp/update_1212.diff"], check=True)
+
+          expected = {
+            "research/GitHub生成/gh_gen.py": "15fc58c70efc06316069f321ff869055bf590cf9636d531918733dfa13d8f075",
+            "research/GitHub生成/设置.yaml": "a01f576414df455384f01cd8d871076a1e0c90825f91326823721021f16bb299",
+            "research/GitHub生成/说明.md": "890867c380d87ee97531eb9ec60a203d597fc0cabcea9c7c8f0ed8b3f4cdc058",
+            "tests/test_gh_gen.py": "4dd729825416ed09b16085ea0d4d8de27f62f86f4b14355040df15ab6e11e4df",
+            "教学手册.md": "55034107b0df2d6f8a4685fdd3296b833cc956b196537f2a64ed555ff05e27bc",
+            "research/时间线.md": "8e84d07b00872989af28856bdf722b08100cb7450cbaa0d8b63c3cd8f3576a54",
+            "research/开发记录.md": "6f0862b010b8cd651c168a9e6ac7a1b3c0590384ce2551a97b666aab8ca2a797",
+          }
+          for rel, want in expected.items():
+              got = hashlib.sha256(Path(rel).read_bytes()).hexdigest()
+              assert got == want, f"{rel}: {got} != {want}"
+              print("OK", rel, got[:12])
+          PY
+      - name: Clean _tmp and commit
+        run: |
+          rm -rf "research/GitHub生成/_tmp"
+          git config user.name "github-actions[bot]"
+          git config user.email "41898282+github-actions[bot]@users.noreply.github.com"
+          git add -A
+          git commit -m "升级：GitHub 20 机并行完整「一模一样」校准、中文优先选模型（rank-zh）与 6~12 候选 + 轻度美化"
+          for i in 1 2 3 4 5; do
+            git pull --rebase origin "$GITHUB_REF_NAME" && git push origin "HEAD:$GITHUB_REF_NAME" && exit 0
+            sleep $((i * 5))
+          done
+          exit 1
