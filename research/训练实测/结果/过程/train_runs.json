@@ -103,7 +103,7 @@
   "finished": "2026-12-12 05:42:50",
   "seconds": 15670.3,
   "epochs_after": {
-   "lora": 3,
+   "lora": 5,
    "gpt": 0
   }
  },
@@ -150,13 +150,6 @@
   "epochs_after": {
    "lora": 6,
    "gpt": 0
-  },
-  "pack": {
-   "kind": "state",
-   "files": 4886,
-   "bytes": 6287687680,
-   "seconds": 26.8,
-   "parts": 4
   }
  },
  {
@@ -233,243 +226,124 @@
   "epochs_after": {
    "lora": 8,
    "gpt": 4
+  }
+ },
+ {
+  "job": "train-5",
+  "variant": "default",
+  "started": "2026-12-13 01:25:56",
+  "job_started": "2026-12-13 01:14:43",
+  "budget_min": 300.0,
+  "restore": {
+   "kind": "state",
+   "files": 4899,
+   "seconds": 34.1,
+   "made": "2026-12-12 12:57:53"
+  },
+  "plan": "训练计划：「一模一样」训练——没有检测到能用的 N 卡 → 音色（v5dev）每批 1 条（你指定的）、语气每批 4 条（你指定的）（仍然按「一模一样」训练，但用处理器会非常慢）；音色 v5dev（官方的 LoRA 练法）8 轮、每轮存一个；语气 GPT 20 轮、每轮存一个；中文和英文都参加训练（素材里有 691 句夹着英文）；训练完用你没参加训练的 20 句录音和 24 句检查用的句子，把音色第 1 轮、语气第 4 轮以后存下的每个版本，还有音色没有训练的 V5 底模都试一遍，挑最像你的；不开 DPO（官方实验功能，显存也不够；需要的话可以在高级设置里手动打开）。",
+  "plan_state": "continue",
+  "plan_note": "素材没变：接着上次没做完的训练往下练。",
+  "planned_epochs": {
+   "lora": 8,
+   "gpt": 20
+  },
+  "batch": {
+   "lora": 1,
+   "gpt": 4
+  },
+  "epochs_before": {
+   "lora": 8,
+   "gpt": 4
+  },
+  "result": "stopped",
+  "why_stopped": "刚存完一轮；语气每轮实测大约 25 分钟，这台机器剩下 9 分钟，练不完下一轮",
+  "saves": [
+   {
+    "stage": "gpt",
+    "epoch": 5,
+    "saved_at": 1797126521.2,
+    "epoch_seconds": 1313.3,
+    "from_stage_start": true
+   },
+   {
+    "stage": "gpt",
+    "epoch": 6,
+    "saved_at": 1797127810.0,
+    "epoch_seconds": 1288.8
+   },
+   {
+    "stage": "gpt",
+    "epoch": 7,
+    "saved_at": 1797129302.8,
+    "epoch_seconds": 1492.8
+   },
+   {
+    "stage": "gpt",
+    "epoch": 8,
+    "saved_at": 1797130788.8,
+    "epoch_seconds": 1486.0
+   },
+   {
+    "stage": "gpt",
+    "epoch": 9,
+    "saved_at": 1797132113.5,
+    "epoch_seconds": 1324.7
+   },
+   {
+    "stage": "gpt",
+    "epoch": 10,
+    "saved_at": 1797133507.7,
+    "epoch_seconds": 1394.3
+   },
+   {
+    "stage": "gpt",
+    "epoch": 11,
+    "saved_at": 1797134985.3,
+    "epoch_seconds": 1477.5
+   },
+   {
+    "stage": "gpt",
+    "epoch": 12,
+    "saved_at": 1797136431.1,
+    "epoch_seconds": 1445.8
+   },
+   {
+    "stage": "gpt",
+    "epoch": 13,
+    "saved_at": 1797137830.2,
+    "epoch_seconds": 1399.1
+   },
+   {
+    "stage": "gpt",
+    "epoch": 14,
+    "saved_at": 1797139168.9,
+    "epoch_seconds": 1338.7
+   },
+   {
+    "stage": "gpt",
+    "epoch": 15,
+    "saved_at": 1797140466.7,
+    "epoch_seconds": 1297.8
+   },
+   {
+    "stage": "gpt",
+    "epoch": 16,
+    "saved_at": 1797141928.4,
+    "epoch_seconds": 1461.7
+   }
+  ],
+  "finished": "2026-12-13 06:05:35",
+  "seconds": 16778.6,
+  "epochs_after": {
+   "lora": 8,
+   "gpt": 16
   },
   "pack": {
    "kind": "state",
-   "files": 4899,
-   "bytes": 7991695360,
-   "seconds": 52.9,
+   "files": 4915,
+   "bytes": 9855477760,
+   "seconds": 50.8,
    "parts": 5
-  }
- },
- {
-  "job": "train-4",
-  "variant": "default",
-  "started": "2026-12-12 08:38:59",
-  "job_started": "2026-12-12 08:27:39",
-  "budget_min": 300.0,
-  "restore": {
-   "kind": "state",
-   "files": 4886,
-   "seconds": 25.0,
-   "made": "2026-12-12 08:26:04"
-  },
-  "plan": "训练计划：「一模一样」训练——没有检测到能用的 N 卡 → 音色（v5dev）每批 1 条（你指定的）、语气每批 4 条（你指定的）（仍然按「一模一样」训练，但用处理器会非常慢）；音色 v5dev（官方的 LoRA 练法）8 轮、每轮存一个；语气 GPT 20 轮、每轮存一个；中文和英文都参加训练（素材里有 691 句夹着英文）；训练完用你没参加训练的 20 句录音和 24 句检查用的句子，把音色第 1 轮、语气第 4 轮以后存下的每个版本，还有音色没有训练的 V5 底模都试一遍，挑最像你的；不开 DPO（官方实验功能，显存也不够；需要的话可以在高级设置里手动打开）。",
-  "plan_state": "continue",
-  "plan_note": "素材没变：接着上次没做完的训练往下练。",
-  "planned_epochs": {
-   "lora": 8,
-   "gpt": 20
-  },
-  "batch": {
-   "lora": 1,
-   "gpt": 4
-  },
-  "epochs_before": {
-   "lora": 6,
-   "gpt": 0
-  },
-  "result": "stopped",
-  "why_stopped": "刚存完一轮；语气每轮实测大约 29 分钟，这台机器剩下 30 分钟，练不完下一轮",
-  "saves": [
-   {
-    "stage": "lora",
-    "epoch": 7,
-    "saved_at": 1797069212.4,
-    "epoch_seconds": 4437.9,
-    "from_stage_start": true
-   },
-   {
-    "stage": "lora",
-    "epoch": 8,
-    "saved_at": 1797073719.6,
-    "epoch_seconds": 4507.3
-   },
-   {
-    "stage": "gpt",
-    "epoch": 1,
-    "saved_at": 1797075295.5,
-    "epoch_seconds": 1573.9,
-    "from_stage_start": true
-   },
-   {
-    "stage": "gpt",
-    "epoch": 2,
-    "saved_at": 1797076963.5,
-    "epoch_seconds": 1668.0
-   },
-   {
-    "stage": "gpt",
-    "epoch": 3,
-    "saved_at": 1797078680.6,
-    "epoch_seconds": 1717.1
-   },
-   {
-    "stage": "gpt",
-    "epoch": 4,
-    "saved_at": 1797080270.0,
-    "epoch_seconds": 1589.5
-   }
-  ],
-  "finished": "2026-12-12 12:57:53",
-  "seconds": 15533.5,
-  "epochs_after": {
-   "lora": 8,
-   "gpt": 4
-  }
- },
- {
-  "job": "train-5",
-  "variant": "default",
-  "started": "2026-12-12 13:15:53",
-  "job_started": "2026-12-12 12:59:48",
-  "budget_min": 300.0,
-  "restore": {
-   "kind": "state",
-   "files": 4899,
-   "seconds": 34.4,
-   "made": "2026-12-12 12:57:53"
-  },
-  "plan": "训练计划：「一模一样」训练——没有检测到能用的 N 卡 → 音色（v5dev）每批 1 条（你指定的）、语气每批 4 条（你指定的）（仍然按「一模一样」训练，但用处理器会非常慢）；音色 v5dev（官方的 LoRA 练法）8 轮、每轮存一个；语气 GPT 20 轮、每轮存一个；中文和英文都参加训练（素材里有 691 句夹着英文）；训练完用你没参加训练的 20 句录音和 24 句检查用的句子，把音色第 1 轮、语气第 4 轮以后存下的每个版本，还有音色没有训练的 V5 底模都试一遍，挑最像你的；不开 DPO（官方实验功能，显存也不够；需要的话可以在高级设置里手动打开）。",
-  "plan_state": "continue",
-  "plan_note": "素材没变：接着上次没做完的训练往下练。",
-  "planned_epochs": {
-   "lora": 8,
-   "gpt": 20
-  },
-  "batch": {
-   "lora": 1,
-   "gpt": 4
-  },
-  "epochs_before": {
-   "lora": 8,
-   "gpt": 4
-  },
-  "result": "error",
-  "error": "TrainStepError: 「训练语气和节奏」这一步出错了\ngsv_s1_train 失败（退出码 1）。详细日志：/mnt/w/vt/workspace/老师/logs/gsv_s1_train.log\n最后的日志：\n  File \"/opt/hostedtoolcache/Python/3.12.16/x64/lib/python3.12/site-packages/pytorch_lightning/trainer/trainer.py\", line 584, in fit\n    call._call_and_handle_interrupt(\n  File \"/opt/hostedtoolcache/Python/3.12.16/x64/lib/python3.12/site-packages/pytorch_lightning/trainer/call.py\", line 49, in _call_and_handle_interrupt\n    return trainer_fn(*args, **kwargs)\n           ^^^^^^^^^^^^^^^^^^^^^^^^^^^\n  File \"/opt/hostedtoolcache/Python/3.12.16/x64/lib/python3.12/site-packages/pytorch_lightning/trainer/trainer.py\", line 630, in _fit_impl\n    self._run(model, ckpt_path=ckpt_path, weights_only=weights_only)\n  File \"/opt/hostedtoolcache/Python/3.12.16/x64/lib/python3.12/site-packages/pytorch_lightning/trainer/trainer.py\", line 1046, in _run\n    self._checkpoint_connector._restore_modules_and_callbacks(ckpt_path, weights_only)\n  File \"/opt/hostedtoolcache/Python/3.12.16/x64/lib/python3.12/site-packages/pytorch_lightning/trainer/connectors/checkpoint_connector.py\", line 410, in _restore_modules_and_callbacks\n    self.resume_start(checkpoint_path, weights_only=weights_only)\n  File \"/opt/hostedtoolcache/Python/3.12.16/x64/lib/python3.12/site-packages/pytorch_lightning/trainer/connectors/checkpoint_connector.py\", line 83, in resume_start\n    loaded_checkpoint = self.trainer.strategy.load_checkpoint(checkpoint_path, weights_only=weights_only)\n                        ^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^\n  File \"/opt/hostedtoolcache/Python/3.12.16/x64/lib/python3.12/site-packages/pytorch_lightning/strategies/strategy.py\", line 368, in load_checkpoint\n    return self.checkpoint_io.load_checkpoint(checkpoint_path, weights_only=weights_only)\n           ^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^\n  File \"/opt/hostedtoolcache/Python/3.12.16/x64/lib/python3.12/site-packages/lightning_fabric/plugins/",
-  "traceback": "og_name, progress, prange, parser, label=label,\n          ^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^\n  File \"/home/runner/work/voicetwin/voicetwin/voicetwin/backends/base.py\", line 508, in run_logged\n    raise self._step_error(log_name, step_name, code, tail, log_path, oom)\nvoicetwin.backends.base.TrainStepError: 「训练语气和节奏」这一步出错了\ngsv_s1_train 失败（退出码 1）。详细日志：/mnt/w/vt/workspace/老师/logs/gsv_s1_train.log\n最后的日志：\n  File \"/opt/hostedtoolcache/Python/3.12.16/x64/lib/python3.12/site-packages/pytorch_lightning/trainer/trainer.py\", line 584, in fit\n    call._call_and_handle_interrupt(\n  File \"/opt/hostedtoolcache/Python/3.12.16/x64/lib/python3.12/site-packages/pytorch_lightning/trainer/call.py\", line 49, in _call_and_handle_interrupt\n    return trainer_fn(*args, **kwargs)\n           ^^^^^^^^^^^^^^^^^^^^^^^^^^^\n  File \"/opt/hostedtoolcache/Python/3.12.16/x64/lib/python3.12/site-packages/pytorch_lightning/trainer/trainer.py\", line 630, in _fit_impl\n    self._run(model, ckpt_path=ckpt_path, weights_only=weights_only)\n  File \"/opt/hostedtoolcache/Python/3.12.16/x64/lib/python3.12/site-packages/pytorch_lightning/trainer/trainer.py\", line 1046, in _run\n    self._checkpoint_connector._restore_modules_and_callbacks(ckpt_path, weights_only)\n  File \"/opt/hostedtoolcache/Python/3.12.16/x64/lib/python3.12/site-packages/pytorch_lightning/trainer/connectors/checkpoint_connector.py\", line 410, in _restore_modules_and_callbacks\n    self.resume_start(checkpoint_path, weights_only=weights_only)\n  File \"/opt/hostedtoolcache/Python/3.12.16/x64/lib/python3.12/site-packages/pytorch_lightning/trainer/connectors/checkpoint_connector.py\", line 83, in resume_start\n    loaded_checkpoint = self.trainer.strategy.load_checkpoint(checkpoint_path, weights_only=weights_only)\n                        ^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^\n  File \"/opt/hostedtoolcache/Python/3.12.16/x64/lib/python3.12/site-packages/pytorch_lightning/strategies/strategy.py\", line 368, in load_checkpoint\n    return self.checkpoint_io.load_checkpoint(checkpoint_path, weights_only=weights_only)\n           ^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^\n  File \"/opt/hostedtoolcache/Python/3.12.16/x64/lib/python3.12/site-packages/lightning_fabric/plugins/io/torch_io.py\", line 91, in load_checkpoint\n    return pl_load(path, map_location=map_location, weights_only=weights_only)\n           ^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^\n  File \"/opt/hostedtoolcache/Python/3.12.16/x64/lib/python3.12/site-packages/lightning_fabric/utilities/cloud_io.py\", line 73, in _load\n    return torch.load(\n           ^^^^^^^^^^^\n  File \"/opt/hostedtoolcache/Python/3.12.16/x64/lib/python3.12/site-packages/torch/serialization.py\", line 1524, in load\n    raise pickle.UnpicklingError(_get_wo_message(str(e))) from None\n_pickle.UnpicklingError: Weights only load failed. This file can still be loaded, to do so you have two options, \u001b[1mdo those steps only if you trust the source of the checkpoint\u001b[0m.\n\t(1) In PyTorch 2.6, we changed the default value of the `weights_only` argument in `torch.load` from `False` to `True`. Re-running `torch.load` with `weights_only` set to `False` will likely succeed, but it can result in arbitrary code execution. Do it only if you got the file from a trusted source.\n\t(2) Alternatively, to load with `weights_only=True` please check the recommended steps in the following error message.\n\tWeightsUnpickler error: Unsupported global: GLOBAL pathlib.PosixPath was not an allowed global by default. Please use `torch.serialization.add_safe_globals([pathlib.PosixPath])` or the `torch.serialization.safe_globals([pathlib.PosixPath])` context manager to allowlist this global if you trust this class/function.\nCheck the documentation of torch.load to learn more about types accepted by default with weights_only https://pytorch.org/docs/stable/generated/torch.load.html.\n",
-  "why_stopped": "",
-  "saves": [],
-  "finished": "2026-12-12 13:16:58",
-  "seconds": 65.0,
-  "epochs_after": {
-   "lora": 8,
-   "gpt": 4
-  }
- },
- {
-  "job": "train-4",
-  "variant": "default",
-  "started": "2026-12-12 08:38:59",
-  "job_started": "2026-12-12 08:27:39",
-  "budget_min": 300.0,
-  "restore": {
-   "kind": "state",
-   "files": 4886,
-   "seconds": 25.0,
-   "made": "2026-12-12 08:26:04"
-  },
-  "plan": "训练计划：「一模一样」训练——没有检测到能用的 N 卡 → 音色（v5dev）每批 1 条（你指定的）、语气每批 4 条（你指定的）（仍然按「一模一样」训练，但用处理器会非常慢）；音色 v5dev（官方的 LoRA 练法）8 轮、每轮存一个；语气 GPT 20 轮、每轮存一个；中文和英文都参加训练（素材里有 691 句夹着英文）；训练完用你没参加训练的 20 句录音和 24 句检查用的句子，把音色第 1 轮、语气第 4 轮以后存下的每个版本，还有音色没有训练的 V5 底模都试一遍，挑最像你的；不开 DPO（官方实验功能，显存也不够；需要的话可以在高级设置里手动打开）。",
-  "plan_state": "continue",
-  "plan_note": "素材没变：接着上次没做完的训练往下练。",
-  "planned_epochs": {
-   "lora": 8,
-   "gpt": 20
-  },
-  "batch": {
-   "lora": 1,
-   "gpt": 4
-  },
-  "epochs_before": {
-   "lora": 6,
-   "gpt": 0
-  },
-  "result": "stopped",
-  "why_stopped": "刚存完一轮；语气每轮实测大约 29 分钟，这台机器剩下 30 分钟，练不完下一轮",
-  "saves": [
-   {
-    "stage": "lora",
-    "epoch": 7,
-    "saved_at": 1797069212.4,
-    "epoch_seconds": 4437.9,
-    "from_stage_start": true
-   },
-   {
-    "stage": "lora",
-    "epoch": 8,
-    "saved_at": 1797073719.6,
-    "epoch_seconds": 4507.3
-   },
-   {
-    "stage": "gpt",
-    "epoch": 1,
-    "saved_at": 1797075295.5,
-    "epoch_seconds": 1573.9,
-    "from_stage_start": true
-   },
-   {
-    "stage": "gpt",
-    "epoch": 2,
-    "saved_at": 1797076963.5,
-    "epoch_seconds": 1668.0
-   },
-   {
-    "stage": "gpt",
-    "epoch": 3,
-    "saved_at": 1797078680.6,
-    "epoch_seconds": 1717.1
-   },
-   {
-    "stage": "gpt",
-    "epoch": 4,
-    "saved_at": 1797080270.0,
-    "epoch_seconds": 1589.5
-   }
-  ],
-  "finished": "2026-12-12 12:57:53",
-  "seconds": 15533.5,
-  "epochs_after": {
-   "lora": 8,
-   "gpt": 4
-  }
- },
- {
-  "job": "train-5",
-  "variant": "default",
-  "started": "2026-12-12 13:15:53",
-  "job_started": "2026-12-12 12:59:48",
-  "budget_min": 300.0,
-  "restore": {
-   "kind": "state",
-   "files": 4899,
-   "seconds": 34.4,
-   "made": "2026-12-12 12:57:53"
-  },
-  "plan": "训练计划：「一模一样」训练——没有检测到能用的 N 卡 → 音色（v5dev）每批 1 条（你指定的）、语气每批 4 条（你指定的）（仍然按「一模一样」训练，但用处理器会非常慢）；音色 v5dev（官方的 LoRA 练法）8 轮、每轮存一个；语气 GPT 20 轮、每轮存一个；中文和英文都参加训练（素材里有 691 句夹着英文）；训练完用你没参加训练的 20 句录音和 24 句检查用的句子，把音色第 1 轮、语气第 4 轮以后存下的每个版本，还有音色没有训练的 V5 底模都试一遍，挑最像你的；不开 DPO（官方实验功能，显存也不够；需要的话可以在高级设置里手动打开）。",
-  "plan_state": "continue",
-  "plan_note": "素材没变：接着上次没做完的训练往下练。",
-  "planned_epochs": {
-   "lora": 8,
-   "gpt": 20
-  },
-  "batch": {
-   "lora": 1,
-   "gpt": 4
-  },
-  "epochs_before": {
-   "lora": 8,
-   "gpt": 4
-  },
-  "result": "error",
-  "error": "TrainStepError: 「训练语气和节奏」这一步出错了\ngsv_s1_train 失败（退出码 1）。详细日志：/mnt/w/vt/workspace/老师/logs/gsv_s1_train.log\n最后的日志：\n  File \"/opt/hostedtoolcache/Python/3.12.16/x64/lib/python3.12/site-packages/pytorch_lightning/trainer/trainer.py\", line 584, in fit\n    call._call_and_handle_interrupt(\n  File \"/opt/hostedtoolcache/Python/3.12.16/x64/lib/python3.12/site-packages/pytorch_lightning/trainer/call.py\", line 49, in _call_and_handle_interrupt\n    return trainer_fn(*args, **kwargs)\n           ^^^^^^^^^^^^^^^^^^^^^^^^^^^\n  File \"/opt/hostedtoolcache/Python/3.12.16/x64/lib/python3.12/site-packages/pytorch_lightning/trainer/trainer.py\", line 630, in _fit_impl\n    self._run(model, ckpt_path=ckpt_path, weights_only=weights_only)\n  File \"/opt/hostedtoolcache/Python/3.12.16/x64/lib/python3.12/site-packages/pytorch_lightning/trainer/trainer.py\", line 1046, in _run\n    self._checkpoint_connector._restore_modules_and_callbacks(ckpt_path, weights_only)\n  File \"/opt/hostedtoolcache/Python/3.12.16/x64/lib/python3.12/site-packages/pytorch_lightning/trainer/connectors/checkpoint_connector.py\", line 410, in _restore_modules_and_callbacks\n    self.resume_start(checkpoint_path, weights_only=weights_only)\n  File \"/opt/hostedtoolcache/Python/3.12.16/x64/lib/python3.12/site-packages/pytorch_lightning/trainer/connectors/checkpoint_connector.py\", line 83, in resume_start\n    loaded_checkpoint = self.trainer.strategy.load_checkpoint(checkpoint_path, weights_only=weights_only)\n                        ^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^\n  File \"/opt/hostedtoolcache/Python/3.12.16/x64/lib/python3.12/site-packages/pytorch_lightning/strategies/strategy.py\", line 368, in load_checkpoint\n    return self.checkpoint_io.load_checkpoint(checkpoint_path, weights_only=weights_only)\n           ^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^\n  File \"/opt/hostedtoolcache/Python/3.12.16/x64/lib/python3.12/site-packages/lightning_fabric/plugins/",
-  "traceback": "og_name, progress, prange, parser, label=label,\n          ^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^\n  File \"/home/runner/work/voicetwin/voicetwin/voicetwin/backends/base.py\", line 508, in run_logged\n    raise self._step_error(log_name, step_name, code, tail, log_path, oom)\nvoicetwin.backends.base.TrainStepError: 「训练语气和节奏」这一步出错了\ngsv_s1_train 失败（退出码 1）。详细日志：/mnt/w/vt/workspace/老师/logs/gsv_s1_train.log\n最后的日志：\n  File \"/opt/hostedtoolcache/Python/3.12.16/x64/lib/python3.12/site-packages/pytorch_lightning/trainer/trainer.py\", line 584, in fit\n    call._call_and_handle_interrupt(\n  File \"/opt/hostedtoolcache/Python/3.12.16/x64/lib/python3.12/site-packages/pytorch_lightning/trainer/call.py\", line 49, in _call_and_handle_interrupt\n    return trainer_fn(*args, **kwargs)\n           ^^^^^^^^^^^^^^^^^^^^^^^^^^^\n  File \"/opt/hostedtoolcache/Python/3.12.16/x64/lib/python3.12/site-packages/pytorch_lightning/trainer/trainer.py\", line 630, in _fit_impl\n    self._run(model, ckpt_path=ckpt_path, weights_only=weights_only)\n  File \"/opt/hostedtoolcache/Python/3.12.16/x64/lib/python3.12/site-packages/pytorch_lightning/trainer/trainer.py\", line 1046, in _run\n    self._checkpoint_connector._restore_modules_and_callbacks(ckpt_path, weights_only)\n  File \"/opt/hostedtoolcache/Python/3.12.16/x64/lib/python3.12/site-packages/pytorch_lightning/trainer/connectors/checkpoint_connector.py\", line 410, in _restore_modules_and_callbacks\n    self.resume_start(checkpoint_path, weights_only=weights_only)\n  File \"/opt/hostedtoolcache/Python/3.12.16/x64/lib/python3.12/site-packages/pytorch_lightning/trainer/connectors/checkpoint_connector.py\", line 83, in resume_start\n    loaded_checkpoint = self.trainer.strategy.load_checkpoint(checkpoint_path, weights_only=weights_only)\n                        ^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^\n  File \"/opt/hostedtoolcache/Python/3.12.16/x64/lib/python3.12/site-packages/pytorch_lightning/strategies/strategy.py\", line 368, in load_checkpoint\n    return self.checkpoint_io.load_checkpoint(checkpoint_path, weights_only=weights_only)\n           ^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^\n  File \"/opt/hostedtoolcache/Python/3.12.16/x64/lib/python3.12/site-packages/lightning_fabric/plugins/io/torch_io.py\", line 91, in load_checkpoint\n    return pl_load(path, map_location=map_location, weights_only=weights_only)\n           ^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^\n  File \"/opt/hostedtoolcache/Python/3.12.16/x64/lib/python3.12/site-packages/lightning_fabric/utilities/cloud_io.py\", line 73, in _load\n    return torch.load(\n           ^^^^^^^^^^^\n  File \"/opt/hostedtoolcache/Python/3.12.16/x64/lib/python3.12/site-packages/torch/serialization.py\", line 1524, in load\n    raise pickle.UnpicklingError(_get_wo_message(str(e))) from None\n_pickle.UnpicklingError: Weights only load failed. This file can still be loaded, to do so you have two options, \u001b[1mdo those steps only if you trust the source of the checkpoint\u001b[0m.\n\t(1) In PyTorch 2.6, we changed the default value of the `weights_only` argument in `torch.load` from `False` to `True`. Re-running `torch.load` with `weights_only` set to `False` will likely succeed, but it can result in arbitrary code execution. Do it only if you got the file from a trusted source.\n\t(2) Alternatively, to load with `weights_only=True` please check the recommended steps in the following error message.\n\tWeightsUnpickler error: Unsupported global: GLOBAL pathlib.PosixPath was not an allowed global by default. Please use `torch.serialization.add_safe_globals([pathlib.PosixPath])` or the `torch.serialization.safe_globals([pathlib.PosixPath])` context manager to allowlist this global if you trust this class/function.\nCheck the documentation of torch.load to learn more about types accepted by default with weights_only https://pytorch.org/docs/stable/generated/torch.load.html.\n",
-  "why_stopped": "",
-  "saves": [],
-  "finished": "2026-12-12 13:16:58",
-  "seconds": 65.0,
-  "epochs_after": {
-   "lora": 8,
-   "gpt": 4
   }
  }
 ]

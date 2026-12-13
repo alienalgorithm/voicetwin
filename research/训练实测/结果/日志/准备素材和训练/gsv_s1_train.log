@@ -37,7 +37,7 @@ Modules in train mode: 257
 Modules in eval mode: 0
 Total FLOPs: 0
 
-===== 2026-12-12 13:16:52 训练语气和节奏 =====
+===== 2026-12-13 01:26:47 训练语气和节奏 =====
 命令：/opt/hostedtoolcache/Python/3.12.16/x64/bin/python3.12 -s GPT_SoVITS/s1_train.py --config_file /mnt/w/vt/workspace/老师/models/gptsovits/tmp_s1.yaml
 目录：/mnt/w/g/GPT-SoVITS-v5-20261006nvidia50x0
 Seed set to 1234
@@ -64,38 +64,21 @@ phoneme_data_len: 1198
 dataset.__len__(): 1198
 /opt/hostedtoolcache/Python/3.12.16/x64/lib/python3.12/site-packages/pytorch_lightning/callbacks/model_checkpoint.py:881: Checkpoint directory /mnt/w/g/GPT-SoVITS-v5-20261006nvidia50x0/logs/vt_6c65d5/logs_s1_v5dev/ckpt exists and is not empty.
 Restoring states from the checkpoint path at /mnt/w/g/GPT-SoVITS-v5-20261006nvidia50x0/logs/vt_6c65d5/logs_s1_v5dev/ckpt/epoch=3-step=296.ckpt
-Traceback (most recent call last):
-  File "/mnt/w/g/GPT-SoVITS-v5-20261006nvidia50x0/GPT_SoVITS/s1_train.py", line 171, in <module>
-    main(args)
-  File "/mnt/w/g/GPT-SoVITS-v5-20261006nvidia50x0/GPT_SoVITS/s1_train.py", line 147, in main
-    trainer.fit(model, data_module, ckpt_path=ckpt_path)
-  File "/opt/hostedtoolcache/Python/3.12.16/x64/lib/python3.12/site-packages/pytorch_lightning/trainer/trainer.py", line 584, in fit
-    call._call_and_handle_interrupt(
-  File "/opt/hostedtoolcache/Python/3.12.16/x64/lib/python3.12/site-packages/pytorch_lightning/trainer/call.py", line 49, in _call_and_handle_interrupt
-    return trainer_fn(*args, **kwargs)
-           ^^^^^^^^^^^^^^^^^^^^^^^^^^^
-  File "/opt/hostedtoolcache/Python/3.12.16/x64/lib/python3.12/site-packages/pytorch_lightning/trainer/trainer.py", line 630, in _fit_impl
-    self._run(model, ckpt_path=ckpt_path, weights_only=weights_only)
-  File "/opt/hostedtoolcache/Python/3.12.16/x64/lib/python3.12/site-packages/pytorch_lightning/trainer/trainer.py", line 1046, in _run
-    self._checkpoint_connector._restore_modules_and_callbacks(ckpt_path, weights_only)
-  File "/opt/hostedtoolcache/Python/3.12.16/x64/lib/python3.12/site-packages/pytorch_lightning/trainer/connectors/checkpoint_connector.py", line 410, in _restore_modules_and_callbacks
-    self.resume_start(checkpoint_path, weights_only=weights_only)
-  File "/opt/hostedtoolcache/Python/3.12.16/x64/lib/python3.12/site-packages/pytorch_lightning/trainer/connectors/checkpoint_connector.py", line 83, in resume_start
-    loaded_checkpoint = self.trainer.strategy.load_checkpoint(checkpoint_path, weights_only=weights_only)
-                        ^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^
-  File "/opt/hostedtoolcache/Python/3.12.16/x64/lib/python3.12/site-packages/pytorch_lightning/strategies/strategy.py", line 368, in load_checkpoint
-    return self.checkpoint_io.load_checkpoint(checkpoint_path, weights_only=weights_only)
-           ^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^
-  File "/opt/hostedtoolcache/Python/3.12.16/x64/lib/python3.12/site-packages/lightning_fabric/plugins/io/torch_io.py", line 91, in load_checkpoint
-    return pl_load(path, map_location=map_location, weights_only=weights_only)
-           ^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^
-  File "/opt/hostedtoolcache/Python/3.12.16/x64/lib/python3.12/site-packages/lightning_fabric/utilities/cloud_io.py", line 73, in _load
-    return torch.load(
-           ^^^^^^^^^^^
-  File "/opt/hostedtoolcache/Python/3.12.16/x64/lib/python3.12/site-packages/torch/serialization.py", line 1524, in load
-    raise pickle.UnpicklingError(_get_wo_message(str(e))) from None
-_pickle.UnpicklingError: Weights only load failed. This file can still be loaded, to do so you have two options, [1mdo those steps only if you trust the source of the checkpoint[0m.
-	(1) In PyTorch 2.6, we changed the default value of the `weights_only` argument in `torch.load` from `False` to `True`. Re-running `torch.load` with `weights_only` set to `False` will likely succeed, but it can result in arbitrary code execution. Do it only if you got the file from a trusted source.
-	(2) Alternatively, to load with `weights_only=True` please check the recommended steps in the following error message.
-	WeightsUnpickler error: Unsupported global: GLOBAL pathlib.PosixPath was not an allowed global by default. Please use `torch.serialization.add_safe_globals([pathlib.PosixPath])` or the `torch.serialization.safe_globals([pathlib.PosixPath])` context manager to allowlist this global if you trust this class/function.
-Check the documentation of torch.load to learn more about types accepted by default with weights_only https://pytorch.org/docs/stable/generated/torch.load.html.
+/opt/hostedtoolcache/Python/3.12.16/x64/lib/python3.12/site-packages/lightning_fabric/utilities/cloud_io.py:73: Environment variable TORCH_FORCE_NO_WEIGHTS_ONLY_LOAD detected, since the`weights_only` argument was not explicitly passed to `torch.load`, forcing weights_only=False.
+┏━━━┳━━━━━━━┳━━━━━━━━━━━━━━━━━━━━━━┳━━━━━━━━┳━━━━━━━┳━━━━━━━┓
+┃   ┃ Name  ┃ Type                 ┃ Params ┃ Mode  ┃ FLOPs ┃
+┡━━━╇━━━━━━━╇━━━━━━━━━━━━━━━━━━━━━━╇━━━━━━━━╇━━━━━━━╇━━━━━━━┩
+│ 0 │ model │ Text2SemanticDecoder │ 77.6 M │ train │     0 │
+└───┴───────┴──────────────────────┴────────┴───────┴───────┘
+Trainable params: 77.6 M
+Non-trainable params: 0
+Total params: 77.6 M
+Total estimated model params size (MB): 310.426
+Modules in train mode: 257
+Modules in eval mode: 0
+Total FLOPs: 0
+Restored all states from the checkpoint at /mnt/w/g/GPT-SoVITS-v5-20261006nvidia50x0/logs/vt_6c65d5/logs_s1_v5dev/ckpt/epoch=3-step=296.ckpt
+/mnt/w/g/GPT-SoVITS-v5-20261006nvidia50x0/GPT_SoVITS/AR/data/dataset.py:226: UserWarning: Environment variable TORCH_FORCE_NO_WEIGHTS_ONLY_LOAD detected, since the`weights_only` argument was not explicitly passed to `torch.load`, forcing weights_only=False.
+  bert_feature = torch.load(path_bert, map_location="cpu")
+/mnt/w/g/GPT-SoVITS-v5-20261006nvidia50x0/GPT_SoVITS/AR/data/dataset.py:226: UserWarning: Environment variable TORCH_FORCE_NO_WEIGHTS_ONLY_LOAD detected, since the`weights_only` argument was not explicitly passed to `torch.load`, forcing weights_only=False.
+  bert_feature = torch.load(path_bert, map_location="cpu")
