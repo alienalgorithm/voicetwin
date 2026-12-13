@@ -1,0 +1,628 @@
+
+===== 声音分身 18.6 启动推理服务 2026-12-13 09:29:41（端口 9880，模型 s8-g20）=====
+Warning: CUDA is not available, set device to CPU.
+---------------------------------------------TTS Config---------------------------------------------
+device              : cpu
+is_half             : False
+version             : v5dev
+t2s_weights_path    : /mnt/w/g/GPT-SoVITS-v5-20261006nvidia50x0/GPT_weights_v5dev/vt_6c65d5-e20.ckpt
+vits_weights_path   : /mnt/w/g/GPT-SoVITS-v5-20261006nvidia50x0/SoVITS_weights_v5dev/vt_6c65d5_e8_s9584_l32.pth
+bert_base_path      : /mnt/w/g/GPT-SoVITS-v5-20261006nvidia50x0/GPT_SoVITS/pretrained_models/chinese-roberta-wwm-ext-large
+cnhuhbert_base_path : /mnt/w/g/GPT-SoVITS-v5-20261006nvidia50x0/GPT_SoVITS/pretrained_models/chinese-hubert-base
+----------------------------------------------------------------------------------------------------
+
+Loading Text2Semantic weights from /mnt/w/g/GPT-SoVITS-v5-20261006nvidia50x0/GPT_weights_v5dev/vt_6c65d5-e20.ckpt
+Removing weight norm...
+loading vocoder <All keys matched successfully>
+Loading VITS pretrained weights from /mnt/w/g/GPT-SoVITS-v5-20261006nvidia50x0/SoVITS_weights_v5dev/vt_6c65d5_e8_s9584_l32.pth. <All keys matched successfully>
+Loading LoRA weights from /mnt/w/g/GPT-SoVITS-v5-20261006nvidia50x0/SoVITS_weights_v5dev/vt_6c65d5_e8_s9584_l32.pth. _IncompatibleKeys(missing_keys=['enc_p.ssl_proj.weight', 'enc_p.ssl_proj.bias', 'enc_p.encoder_ssl.attn_layers.0.emb_rel_k', 'enc_p.encoder_ssl.attn_layers.0.emb_rel_v', 'enc_p.encoder_ssl.attn_layers.0.conv_q.weight', 'enc_p.encoder_ssl.attn_layers.0.conv_q.bias', 'enc_p.encoder_ssl.attn_layers.0.conv_k.weight', 'enc_p.encoder_ssl.attn_layers.0.conv_k.bias', 'enc_p.encoder_ssl.attn_layers.0.conv_v.weight', 'enc_p.encoder_ssl.attn_layers.0.conv_v.bias', 'enc_p.encoder_ssl.attn_layers.0.conv_o.weight', 'enc_p.encoder_ssl.attn_layers.0.conv_o.bias', 'enc_p.encoder_ssl.attn_layers.1.emb_rel_k', 'enc_p.encoder_ssl.attn_layers.1.emb_rel_v', 'enc_p.encoder_ssl.attn_layers.1.conv_q.weight', 'enc_p.encoder_ssl.attn_layers.1.conv_q.bias', 'enc_p.encoder_ssl.attn_layers.1.conv_k.weight', 'enc_p.encoder_ssl.attn_layers.1.conv_k.bias', 'enc_p.encoder_ssl.attn_layers.1.conv_v.weight', 'enc_p.encoder_ssl.attn_layers.1.conv_v.bias', 'enc_p.encoder_ssl.attn_layers.1.conv_o.weight', 'enc_p.encoder_ssl.attn_layers.1.conv_o.bias', 'enc_p.encoder_ssl.attn_layers.2.emb_rel_k', 'enc_p.encoder_ssl.attn_layers.2.emb_rel_v', 'enc_p.encoder_ssl.attn_layers.2.conv_q.weight', 'enc_p.encoder_ssl.attn_layers.2.conv_q.bias', 'enc_p.encoder_ssl.attn_layers.2.conv_k.weight', 'enc_p.encoder_ssl.attn_layers.2.conv_k.bias', 'enc_p.encoder_ssl.attn_layers.2.conv_v.weight', 'enc_p.encoder_ssl.attn_layers.2.conv_v.bias', 'enc_p.encoder_ssl.attn_layers.2.conv_o.weight', 'enc_p.encoder_ssl.attn_layers.2.conv_o.bias', 'enc_p.encoder_ssl.norm_layers_1.0.gamma', 'enc_p.encoder_ssl.norm_layers_1.0.beta', 'enc_p.encoder_ssl.norm_layers_1.1.gamma', 'enc_p.encoder_ssl.norm_layers_1.1.beta', 'enc_p.encoder_ssl.norm_layers_1.2.gamma', 'enc_p.encoder_ssl.norm_layers_1.2.beta', 'enc_p.encoder_ssl.ffn_layers.0.conv_1.weight', 'enc_p.encoder_ssl.ffn_layers.0.conv_1.bias', 'enc_p.encoder_ssl.ffn_layers.0.conv_2.weight', 'enc_p.encoder_ssl.ffn_layers.0.conv_2.bias', 'enc_p.encoder_ssl.ffn_layers.1.conv_1.weight', 'enc_p.encoder_ssl.ffn_layers.1.conv_1.bias', 'enc_p.encoder_ssl.ffn_layers.1.conv_2.weight', 'enc_p.encoder_ssl.ffn_layers.1.conv_2.bias', 'enc_p.encoder_ssl.ffn_layers.2.conv_1.weight', 'enc_p.encoder_ssl.ffn_layers.2.conv_1.bias', 'enc_p.encoder_ssl.ffn_layers.2.conv_2.weight', 'enc_p.encoder_ssl.ffn_layers.2.conv_2.bias', 'enc_p.encoder_ssl.norm_layers_2.0.gamma', 'enc_p.encoder_ssl.norm_layers_2.0.beta', 'enc_p.encoder_ssl.norm_layers_2.1.gamma', 'enc_p.encoder_ssl.norm_layers_2.1.beta', 'enc_p.encoder_ssl.norm_layers_2.2.gamma', 'enc_p.encoder_ssl.norm_layers_2.2.beta', 'enc_p.encoder_text.attn_layers.0.emb_rel_k', 'enc_p.encoder_text.attn_layers.0.emb_rel_v', 'enc_p.encoder_text.attn_layers.0.conv_q.weight', 'enc_p.encoder_text.attn_layers.0.conv_q.bias', 'enc_p.encoder_text.attn_layers.0.conv_k.weight', 'enc_p.encoder_text.attn_layers.0.conv_k.bias', 'enc_p.encoder_text.attn_layers.0.conv_v.weight', 'enc_p.encoder_text.attn_layers.0.conv_v.bias', 'enc_p.encoder_text.attn_layers.0.conv_o.weight', 'enc_p.encoder_text.attn_layers.0.conv_o.bias', 'enc_p.encoder_text.attn_layers.1.emb_rel_k', 'enc_p.encoder_text.attn_layers.1.emb_rel_v', 'enc_p.encoder_text.attn_layers.1.conv_q.weight', 'enc_p.encoder_text.attn_layers.1.conv_q.bias', 'enc_p.encoder_text.attn_layers.1.conv_k.weight', 'enc_p.encoder_text.attn_layers.1.conv_k.bias', 'enc_p.encoder_text.attn_layers.1.conv_v.weight', 'enc_p.encoder_text.attn_layers.1.conv_v.bias', 'enc_p.encoder_text.attn_layers.1.conv_o.weight', 'enc_p.encoder_text.attn_layers.1.conv_o.bias', 'enc_p.encoder_text.attn_layers.2.emb_rel_k', 'enc_p.encoder_text.attn_layers.2.emb_rel_v', 'enc_p.encoder_text.attn_layers.2.conv_q.weight', 'enc_p.encoder_text.attn_layers.2.conv_q.bias', 'enc_p.encoder_text.attn_layers.2.conv_k.weight', 'enc_p.encoder_text.attn_layers.2.conv_k.bias', 'enc_p.encoder_text.attn_layers.2.conv_v.weight', 'enc_p.encoder_text.attn_layers.2.conv_v.bias', 'enc_p.encoder_text.attn_layers.2.conv_o.weight', 'enc_p.encoder_text.attn_layers.2.conv_o.bias', 'enc_p.encoder_text.attn_layers.3.emb_rel_k', 'enc_p.encoder_text.attn_layers.3.emb_rel_v', 'enc_p.encoder_text.attn_layers.3.conv_q.weight', 'enc_p.encoder_text.attn_layers.3.conv_q.bias', 'enc_p.encoder_text.attn_layers.3.conv_k.weight', 'enc_p.encoder_text.attn_layers.3.conv_k.bias', 'enc_p.encoder_text.attn_layers.3.conv_v.weight', 'enc_p.encoder_text.attn_layers.3.conv_v.bias', 'enc_p.encoder_text.attn_layers.3.conv_o.weight', 'enc_p.encoder_text.attn_layers.3.conv_o.bias', 'enc_p.encoder_text.attn_layers.4.emb_rel_k', 'enc_p.encoder_text.attn_layers.4.emb_rel_v', 'enc_p.encoder_text.attn_layers.4.conv_q.weight', 'enc_p.encoder_text.attn_layers.4.conv_q.bias', 'enc_p.encoder_text.attn_layers.4.conv_k.weight', 'enc_p.encoder_text.attn_layers.4.conv_k.bias', 'enc_p.encoder_text.attn_layers.4.conv_v.weight', 'enc_p.encoder_text.attn_layers.4.conv_v.bias', 'enc_p.encoder_text.attn_layers.4.conv_o.weight', 'enc_p.encoder_text.attn_layers.4.conv_o.bias', 'enc_p.encoder_text.attn_layers.5.emb_rel_k', 'enc_p.encoder_text.attn_layers.5.emb_rel_v', 'enc_p.encoder_text.attn_layers.5.conv_q.weight', 'enc_p.encoder_text.attn_layers.5.conv_q.bias', 'enc_p.encoder_text.attn_layers.5.conv_k.weight', 'enc_p.encoder_text.attn_layers.5.conv_k.bias', 'enc_p.encoder_text.attn_layers.5.conv_v.weight', 'enc_p.encoder_text.attn_layers.5.conv_v.bias', 'enc_p.encoder_text.attn_layers.5.conv_o.weight', 'enc_p.encoder_text.attn_layers.5.conv_o.bias', 'enc_p.encoder_text.norm_layers_1.0.gamma', 'enc_p.encoder_text.norm_layers_1.0.beta', 'enc_p.encoder_text.norm_layers_1.1.gamma', 'enc_p.encoder_text.norm_layers_1.1.beta', 'enc_p.encoder_text.norm_layers_1.2.gamma', 'enc_p.encoder_text.norm_layers_1.2.beta', 'enc_p.encoder_text.norm_layers_1.3.gamma', 'enc_p.encoder_text.norm_layers_1.3.beta', 'enc_p.encoder_text.norm_layers_1.4.gamma', 'enc_p.encoder_text.norm_layers_1.4.beta', 'enc_p.encoder_text.norm_layers_1.5.gamma', 'enc_p.encoder_text.norm_layers_1.5.beta', 'enc_p.encoder_text.ffn_layers.0.conv_1.weight', 'enc_p.encoder_text.ffn_layers.0.conv_1.bias', 'enc_p.encoder_text.ffn_layers.0.conv_2.weight', 'enc_p.encoder_text.ffn_layers.0.conv_2.bias', 'enc_p.encoder_text.ffn_layers.1.conv_1.weight', 'enc_p.encoder_text.ffn_layers.1.conv_1.bias', 'enc_p.encoder_text.ffn_layers.1.conv_2.weight', 'enc_p.encoder_text.ffn_layers.1.conv_2.bias', 'enc_p.encoder_text.ffn_layers.2.conv_1.weight', 'enc_p.encoder_text.ffn_layers.2.conv_1.bias', 'enc_p.encoder_text.ffn_layers.2.conv_2.weight', 'enc_p.encoder_text.ffn_layers.2.conv_2.bias', 'enc_p.encoder_text.ffn_layers.3.conv_1.weight', 'enc_p.encoder_text.ffn_layers.3.conv_1.bias', 'enc_p.encoder_text.ffn_layers.3.conv_2.weight', 'enc_p.encoder_text.ffn_layers.3.conv_2.bias', 'enc_p.encoder_text.ffn_layers.4.conv_1.weight', 'enc_p.encoder_text.ffn_layers.4.conv_1.bias', 'enc_p.encoder_text.ffn_layers.4.conv_2.weight', 'enc_p.encoder_text.ffn_layers.4.conv_2.bias', 'enc_p.encoder_text.ffn_layers.5.conv_1.weight', 'enc_p.encoder_text.ffn_layers.5.conv_1.bias', 'enc_p.encoder_text.ffn_layers.5.conv_2.weight', 'enc_p.encoder_text.ffn_layers.5.conv_2.bias', 'enc_p.encoder_text.norm_layers_2.0.gamma', 'enc_p.encoder_text.norm_layers_2.0.beta', 'enc_p.encoder_text.norm_layers_2.1.gamma', 'enc_p.encoder_text.norm_layers_2.1.beta', 'enc_p.encoder_text.norm_layers_2.2.gamma', 'enc_p.encoder_text.norm_layers_2.2.beta', 'enc_p.encoder_text.norm_layers_2.3.gamma', 'enc_p.encoder_text.norm_layers_2.3.beta', 'enc_p.encoder_text.norm_layers_2.4.gamma', 'enc_p.encoder_text.norm_layers_2.4.beta', 'enc_p.encoder_text.norm_layers_2.5.gamma', 'enc_p.encoder_text.norm_layers_2.5.beta', 'enc_p.text_embedding.weight', 'enc_p.mrte.cross_attention.conv_q.weight', 'enc_p.mrte.cross_attention.conv_q.bias', 'enc_p.mrte.cross_attention.conv_k.weight', 'enc_p.mrte.cross_attention.conv_k.bias', 'enc_p.mrte.cross_attention.conv_v.weight', 'enc_p.mrte.cross_attention.conv_v.bias', 'enc_p.mrte.cross_attention.conv_o.weight', 'enc_p.mrte.cross_attention.conv_o.bias', 'enc_p.mrte.c_pre.weight', 'enc_p.mrte.c_pre.bias', 'enc_p.mrte.text_pre.weight', 'enc_p.mrte.text_pre.bias', 'enc_p.mrte.c_post.weight', 'enc_p.mrte.c_post.bias', 'enc_p.encoder2.attn_layers.0.emb_rel_k', 'enc_p.encoder2.attn_layers.0.emb_rel_v', 'enc_p.encoder2.attn_layers.0.conv_q.weight', 'enc_p.encoder2.attn_layers.0.conv_q.bias', 'enc_p.encoder2.attn_layers.0.conv_k.weight', 'enc_p.encoder2.attn_layers.0.conv_k.bias', 'enc_p.encoder2.attn_layers.0.conv_v.weight', 'enc_p.encoder2.attn_layers.0.conv_v.bias', 'enc_p.encoder2.attn_layers.0.conv_o.weight', 'enc_p.encoder2.attn_layers.0.conv_o.bias', 'enc_p.encoder2.attn_layers.1.emb_rel_k', 'enc_p.encoder2.attn_layers.1.emb_rel_v', 'enc_p.encoder2.attn_layers.1.conv_q.weight', 'enc_p.encoder2.attn_layers.1.conv_q.bias', 'enc_p.encoder2.attn_layers.1.conv_k.weight', 'enc_p.encoder2.attn_layers.1.conv_k.bias', 'enc_p.encoder2.attn_layers.1.conv_v.weight', 'enc_p.encoder2.attn_layers.1.conv_v.bias', 'enc_p.encoder2.attn_layers.1.conv_o.weight', 'enc_p.encoder2.attn_layers.1.conv_o.bias', 'enc_p.encoder2.attn_layers.2.emb_rel_k', 'enc_p.encoder2.attn_layers.2.emb_rel_v', 'enc_p.encoder2.attn_layers.2.conv_q.weight', 'enc_p.encoder2.attn_layers.2.conv_q.bias', 'enc_p.encoder2.attn_layers.2.conv_k.weight', 'enc_p.encoder2.attn_layers.2.conv_k.bias', 'enc_p.encoder2.attn_layers.2.conv_v.weight', 'enc_p.encoder2.attn_layers.2.conv_v.bias', 'enc_p.encoder2.attn_layers.2.conv_o.weight', 'enc_p.encoder2.attn_layers.2.conv_o.bias', 'enc_p.encoder2.norm_layers_1.0.gamma', 'enc_p.encoder2.norm_layers_1.0.beta', 'enc_p.encoder2.norm_layers_1.1.gamma', 'enc_p.encoder2.norm_layers_1.1.beta', 'enc_p.encoder2.norm_layers_1.2.gamma', 'enc_p.encoder2.norm_layers_1.2.beta', 'enc_p.encoder2.ffn_layers.0.conv_1.weight', 'enc_p.encoder2.ffn_layers.0.conv_1.bias', 'enc_p.encoder2.ffn_layers.0.conv_2.weight', 'enc_p.encoder2.ffn_layers.0.conv_2.bias', 'enc_p.encoder2.ffn_layers.1.conv_1.weight', 'enc_p.encoder2.ffn_layers.1.conv_1.bias', 'enc_p.encoder2.ffn_layers.1.conv_2.weight', 'enc_p.encoder2.ffn_layers.1.conv_2.bias', 'enc_p.encoder2.ffn_layers.2.conv_1.weight', 'enc_p.encoder2.ffn_layers.2.conv_1.bias', 'enc_p.encoder2.ffn_layers.2.conv_2.weight', 'enc_p.encoder2.ffn_layers.2.conv_2.bias', 'enc_p.encoder2.norm_layers_2.0.gamma', 'enc_p.encoder2.norm_layers_2.0.beta', 'enc_p.encoder2.norm_layers_2.1.gamma', 'enc_p.encoder2.norm_layers_2.1.beta', 'enc_p.encoder2.norm_layers_2.2.gamma', 'enc_p.encoder2.norm_layers_2.2.beta', 'enc_p.proj.weight', 'enc_p.proj.bias', 'ssl_proj.weight', 'ssl_proj.bias', 'cfm.base_model.model.estimator.time_embed.time_mlp.0.weight', 'cfm.base_model.model.estimator.time_embed.time_mlp.0.bias', 'cfm.base_model.model.estimator.time_embed.time_mlp.2.weight', 'cfm.base_model.model.estimator.time_embed.time_mlp.2.bias', 'cfm.base_model.model.estimator.text_embed.text_blocks.0.dwconv.weight', 'cfm.base_model.model.estimator.text_embed.text_blocks.0.dwconv.bias', 'cfm.base_model.model.estimator.text_embed.text_blocks.0.norm.weight', 'cfm.base_model.model.estimator.text_embed.text_blocks.0.norm.bias', 'cfm.base_model.model.estimator.text_embed.text_blocks.0.pwconv1.weight', 'cfm.base_model.model.estimator.text_embed.text_blocks.0.pwconv1.bias', 'cfm.base_model.model.estimator.text_embed.text_blocks.0.grn.gamma', 'cfm.base_model.model.estimator.text_embed.text_blocks.0.grn.beta', 'cfm.base_model.model.estimator.text_embed.text_blocks.0.pwconv2.weight', 'cfm.base_model.model.estimator.text_embed.text_blocks.0.pwconv2.bias', 'cfm.base_model.model.estimator.text_embed.text_blocks.1.dwconv.weight', 'cfm.base_model.model.estimator.text_embed.text_blocks.1.dwconv.bias', 'cfm.base_model.model.estimator.text_embed.text_blocks.1.norm.weight', 'cfm.base_model.model.estimator.text_embed.text_blocks.1.norm.bias', 'cfm.base_model.model.estimator.text_embed.text_blocks.1.pwconv1.weight', 'cfm.base_model.model.estimator.text_embed.text_blocks.1.pwconv1.bias', 'cfm.base_model.model.estimator.text_embed.text_blocks.1.grn.gamma', 'cfm.base_model.model.estimator.text_embed.text_blocks.1.grn.beta', 'cfm.base_model.model.estimator.text_embed.text_blocks.1.pwconv2.weight', 'cfm.base_model.model.estimator.text_embed.text_blocks.1.pwconv2.bias', 'cfm.base_model.model.estimator.text_embed.text_blocks.2.dwconv.weight', 'cfm.base_model.model.estimator.text_embed.text_blocks.2.dwconv.bias', 'cfm.base_model.model.estimator.text_embed.text_blocks.2.norm.weight', 'cfm.base_model.model.estimator.text_embed.text_blocks.2.norm.bias', 'cfm.base_model.model.estimator.text_embed.text_blocks.2.pwconv1.weight', 'cfm.base_model.model.estimator.text_embed.text_blocks.2.pwconv1.bias', 'cfm.base_model.model.estimator.text_embed.text_blocks.2.grn.gamma', 'cfm.base_model.model.estimator.text_embed.text_blocks.2.grn.beta', 'cfm.base_model.model.estimator.text_embed.text_blocks.2.pwconv2.weight', 'cfm.base_model.model.estimator.text_embed.text_blocks.2.pwconv2.bias', 'cfm.base_model.model.estimator.text_embed.text_blocks.3.dwconv.weight', 'cfm.base_model.model.estimator.text_embed.text_blocks.3.dwconv.bias', 'cfm.base_model.model.estimator.text_embed.text_blocks.3.norm.weight', 'cfm.base_model.model.estimator.text_embed.text_blocks.3.norm.bias', 'cfm.base_model.model.estimator.text_embed.text_blocks.3.pwconv1.weight', 'cfm.base_model.model.estimator.text_embed.text_blocks.3.pwconv1.bias', 'cfm.base_model.model.estimator.text_embed.text_blocks.3.grn.gamma', 'cfm.base_model.model.estimator.text_embed.text_blocks.3.grn.beta', 'cfm.base_model.model.estimator.text_embed.text_blocks.3.pwconv2.weight', 'cfm.base_model.model.estimator.text_embed.text_blocks.3.pwconv2.bias', 'cfm.base_model.model.estimator.input_embed.proj.weight', 'cfm.base_model.model.estimator.input_embed.proj.bias', 'cfm.base_model.model.estimator.input_embed.conv_pos_embed.conv1d.0.weight', 'cfm.base_model.model.estimator.input_embed.conv_pos_embed.conv1d.0.bias', 'cfm.base_model.model.estimator.input_embed.conv_pos_embed.conv1d.2.weight', 'cfm.base_model.model.estimator.input_embed.conv_pos_embed.conv1d.2.bias', 'cfm.base_model.model.estimator.transformer_blocks.0.attn_norm.linear.weight', 'cfm.base_model.model.estimator.transformer_blocks.0.attn_norm.linear.bias', 'cfm.base_model.model.estimator.transformer_blocks.0.attn.to_q.base_layer.weight', 'cfm.base_model.model.estimator.transformer_blocks.0.attn.to_q.base_layer.bias', 'cfm.base_model.model.estimator.transformer_blocks.0.attn.to_k.base_layer.weight', 'cfm.base_model.model.estimator.transformer_blocks.0.attn.to_k.base_layer.bias', 'cfm.base_model.model.estimator.transformer_blocks.0.attn.to_v.base_layer.weight', 'cfm.base_model.model.estimator.transformer_blocks.0.attn.to_v.base_layer.bias', 'cfm.base_model.model.estimator.transformer_blocks.0.attn.to_out.0.base_layer.weight', 'cfm.base_model.model.estimator.transformer_blocks.0.attn.to_out.0.base_layer.bias', 'cfm.base_model.model.estimator.transformer_blocks.0.ff.ff.0.0.weight', 'cfm.base_model.model.estimator.transformer_blocks.0.ff.ff.0.0.bias', 'cfm.base_model.model.estimator.transformer_blocks.0.ff.ff.2.weight', 'cfm.base_model.model.estimator.transformer_blocks.0.ff.ff.2.bias', 'cfm.base_model.model.estimator.transformer_blocks.1.attn_norm.linear.weight', 'cfm.base_model.model.estimator.transformer_blocks.1.attn_norm.linear.bias', 'cfm.base_model.model.estimator.transformer_blocks.1.attn.to_q.base_layer.weight', 'cfm.base_model.model.estimator.transformer_blocks.1.attn.to_q.base_layer.bias', 'cfm.base_model.model.estimator.transformer_blocks.1.attn.to_k.base_layer.weight', 'cfm.base_model.model.estimator.transformer_blocks.1.attn.to_k.base_layer.bias', 'cfm.base_model.model.estimator.transformer_blocks.1.attn.to_v.base_layer.weight', 'cfm.base_model.model.estimator.transformer_blocks.1.attn.to_v.base_layer.bias', 'cfm.base_model.model.estimator.transformer_blocks.1.attn.to_out.0.base_layer.weight', 'cfm.base_model.model.estimator.transformer_blocks.1.attn.to_out.0.base_layer.bias', 'cfm.base_model.model.estimator.transformer_blocks.1.ff.ff.0.0.weight', 'cfm.base_model.model.estimator.transformer_blocks.1.ff.ff.0.0.bias', 'cfm.base_model.model.estimator.transformer_blocks.1.ff.ff.2.weight', 'cfm.base_model.model.estimator.transformer_blocks.1.ff.ff.2.bias', 'cfm.base_model.model.estimator.transformer_blocks.2.attn_norm.linear.weight', 'cfm.base_model.model.estimator.transformer_blocks.2.attn_norm.linear.bias', 'cfm.base_model.model.estimator.transformer_blocks.2.attn.to_q.base_layer.weight', 'cfm.base_model.model.estimator.transformer_blocks.2.attn.to_q.base_layer.bias', 'cfm.base_model.model.estimator.transformer_blocks.2.attn.to_k.base_layer.weight', 'cfm.base_model.model.estimator.transformer_blocks.2.attn.to_k.base_layer.bias', 'cfm.base_model.model.estimator.transformer_blocks.2.attn.to_v.base_layer.weight', 'cfm.base_model.model.estimator.transformer_blocks.2.attn.to_v.base_layer.bias', 'cfm.base_model.model.estimator.transformer_blocks.2.attn.to_out.0.base_layer.weight', 'cfm.base_model.model.estimator.transformer_blocks.2.attn.to_out.0.base_layer.bias', 'cfm.base_model.model.estimator.transformer_blocks.2.ff.ff.0.0.weight', 'cfm.base_model.model.estimator.transformer_blocks.2.ff.ff.0.0.bias', 'cfm.base_model.model.estimator.transformer_blocks.2.ff.ff.2.weight', 'cfm.base_model.model.estimator.transformer_blocks.2.ff.ff.2.bias', 'cfm.base_model.model.estimator.transformer_blocks.3.attn_norm.linear.weight', 'cfm.base_model.model.estimator.transformer_blocks.3.attn_norm.linear.bias', 'cfm.base_model.model.estimator.transformer_blocks.3.attn.to_q.base_layer.weight', 'cfm.base_model.model.estimator.transformer_blocks.3.attn.to_q.base_layer.bias', 'cfm.base_model.model.estimator.transformer_blocks.3.attn.to_k.base_layer.weight', 'cfm.base_model.model.estimator.transformer_blocks.3.attn.to_k.base_layer.bias', 'cfm.base_model.model.estimator.transformer_blocks.3.attn.to_v.base_layer.weight', 'cfm.base_model.model.estimator.transformer_blocks.3.attn.to_v.base_layer.bias', 'cfm.base_model.model.estimator.transformer_blocks.3.attn.to_out.0.base_layer.weight', 'cfm.base_model.model.estimator.transformer_blocks.3.attn.to_out.0.base_layer.bias', 'cfm.base_model.model.estimator.transformer_blocks.3.ff.ff.0.0.weight', 'cfm.base_model.model.estimator.transformer_blocks.3.ff.ff.0.0.bias', 'cfm.base_model.model.estimator.transformer_blocks.3.ff.ff.2.weight', 'cfm.base_model.model.estimator.transformer_blocks.3.ff.ff.2.bias', 'cfm.base_model.model.estimator.transformer_blocks.4.attn_norm.linear.weight', 'cfm.base_model.model.estimator.transformer_blocks.4.attn_norm.linear.bias', 'cfm.base_model.model.estimator.transformer_blocks.4.attn.to_q.base_layer.weight', 'cfm.base_model.model.estimator.transformer_blocks.4.attn.to_q.base_layer.bias', 'cfm.base_model.model.estimator.transformer_blocks.4.attn.to_k.base_layer.weight', 'cfm.base_model.model.estimator.transformer_blocks.4.attn.to_k.base_layer.bias', 'cfm.base_model.model.estimator.transformer_blocks.4.attn.to_v.base_layer.weight', 'cfm.base_model.model.estimator.transformer_blocks.4.attn.to_v.base_layer.bias', 'cfm.base_model.model.estimator.transformer_blocks.4.attn.to_out.0.base_layer.weight', 'cfm.base_model.model.estimator.transformer_blocks.4.attn.to_out.0.base_layer.bias', 'cfm.base_model.model.estimator.transformer_blocks.4.ff.ff.0.0.weight', 'cfm.base_model.model.estimator.transformer_blocks.4.ff.ff.0.0.bias', 'cfm.base_model.model.estimator.transformer_blocks.4.ff.ff.2.weight', 'cfm.base_model.model.estimator.transformer_blocks.4.ff.ff.2.bias', 'cfm.base_model.model.estimator.transformer_blocks.5.attn_norm.linear.weight', 'cfm.base_model.model.estimator.transformer_blocks.5.attn_norm.linear.bias', 'cfm.base_model.model.estimator.transformer_blocks.5.attn.to_q.base_layer.weight', 'cfm.base_model.model.estimator.transformer_blocks.5.attn.to_q.base_layer.bias', 'cfm.base_model.model.estimator.transformer_blocks.5.attn.to_k.base_layer.weight', 'cfm.base_model.model.estimator.transformer_blocks.5.attn.to_k.base_layer.bias', 'cfm.base_model.model.estimator.transformer_blocks.5.attn.to_v.base_layer.weight', 'cfm.base_model.model.estimator.transformer_blocks.5.attn.to_v.base_layer.bias', 'cfm.base_model.model.estimator.transformer_blocks.5.attn.to_out.0.base_layer.weight', 'cfm.base_model.model.estimator.transformer_blocks.5.attn.to_out.0.base_layer.bias', 'cfm.base_model.model.estimator.transformer_blocks.5.ff.ff.0.0.weight', 'cfm.base_model.model.estimator.transformer_blocks.5.ff.ff.0.0.bias', 'cfm.base_model.model.estimator.transformer_blocks.5.ff.ff.2.weight', 'cfm.base_model.model.estimator.transformer_blocks.5.ff.ff.2.bias', 'cfm.base_model.model.estimator.transformer_blocks.6.attn_norm.linear.weight', 'cfm.base_model.model.estimator.transformer_blocks.6.attn_norm.linear.bias', 'cfm.base_model.model.estimator.transformer_blocks.6.attn.to_q.base_layer.weight', 'cfm.base_model.model.estimator.transformer_blocks.6.attn.to_q.base_layer.bias', 'cfm.base_model.model.estimator.transformer_blocks.6.attn.to_k.base_layer.weight', 'cfm.base_model.model.estimator.transformer_blocks.6.attn.to_k.base_layer.bias', 'cfm.base_model.model.estimator.transformer_blocks.6.attn.to_v.base_layer.weight', 'cfm.base_model.model.estimator.transformer_blocks.6.attn.to_v.base_layer.bias', 'cfm.base_model.model.estimator.transformer_blocks.6.attn.to_out.0.base_layer.weight', 'cfm.base_model.model.estimator.transformer_blocks.6.attn.to_out.0.base_layer.bias', 'cfm.base_model.model.estimator.transformer_blocks.6.ff.ff.0.0.weight', 'cfm.base_model.model.estimator.transformer_blocks.6.ff.ff.0.0.bias', 'cfm.base_model.model.estimator.transformer_blocks.6.ff.ff.2.weight', 'cfm.base_model.model.estimator.transformer_blocks.6.ff.ff.2.bias', 'cfm.base_model.model.estimator.transformer_blocks.7.attn_norm.linear.weight', 'cfm.base_model.model.estimator.transformer_blocks.7.attn_norm.linear.bias', 'cfm.base_model.model.estimator.transformer_blocks.7.attn.to_q.base_layer.weight', 'cfm.base_model.model.estimator.transformer_blocks.7.attn.to_q.base_layer.bias', 'cfm.base_model.model.estimator.transformer_blocks.7.attn.to_k.base_layer.weight', 'cfm.base_model.model.estimator.transformer_blocks.7.attn.to_k.base_layer.bias', 'cfm.base_model.model.estimator.transformer_blocks.7.attn.to_v.base_layer.weight', 'cfm.base_model.model.estimator.transformer_blocks.7.attn.to_v.base_layer.bias', 'cfm.base_model.model.estimator.transformer_blocks.7.attn.to_out.0.base_layer.weight', 'cfm.base_model.model.estimator.transformer_blocks.7.attn.to_out.0.base_layer.bias', 'cfm.base_model.model.estimator.transformer_blocks.7.ff.ff.0.0.weight', 'cfm.base_model.model.estimator.transformer_blocks.7.ff.ff.0.0.bias', 'cfm.base_model.model.estimator.transformer_blocks.7.ff.ff.2.weight', 'cfm.base_model.model.estimator.transformer_blocks.7.ff.ff.2.bias', 'cfm.base_model.model.estimator.transformer_blocks.8.attn_norm.linear.weight', 'cfm.base_model.model.estimator.transformer_blocks.8.attn_norm.linear.bias', 'cfm.base_model.model.estimator.transformer_blocks.8.attn.to_q.base_layer.weight', 'cfm.base_model.model.estimator.transformer_blocks.8.attn.to_q.base_layer.bias', 'cfm.base_model.model.estimator.transformer_blocks.8.attn.to_k.base_layer.weight', 'cfm.base_model.model.estimator.transformer_blocks.8.attn.to_k.base_layer.bias', 'cfm.base_model.model.estimator.transformer_blocks.8.attn.to_v.base_layer.weight', 'cfm.base_model.model.estimator.transformer_blocks.8.attn.to_v.base_layer.bias', 'cfm.base_model.model.estimator.transformer_blocks.8.attn.to_out.0.base_layer.weight', 'cfm.base_model.model.estimator.transformer_blocks.8.attn.to_out.0.base_layer.bias', 'cfm.base_model.model.estimator.transformer_blocks.8.ff.ff.0.0.weight', 'cfm.base_model.model.estimator.transformer_blocks.8.ff.ff.0.0.bias', 'cfm.base_model.model.estimator.transformer_blocks.8.ff.ff.2.weight', 'cfm.base_model.model.estimator.transformer_blocks.8.ff.ff.2.bias', 'cfm.base_model.model.estimator.transformer_blocks.9.attn_norm.linear.weight', 'cfm.base_model.model.estimator.transformer_blocks.9.attn_norm.linear.bias', 'cfm.base_model.model.estimator.transformer_blocks.9.attn.to_q.base_layer.weight', 'cfm.base_model.model.estimator.transformer_blocks.9.attn.to_q.base_layer.bias', 'cfm.base_model.model.estimator.transformer_blocks.9.attn.to_k.base_layer.weight', 'cfm.base_model.model.estimator.transformer_blocks.9.attn.to_k.base_layer.bias', 'cfm.base_model.model.estimator.transformer_blocks.9.attn.to_v.base_layer.weight', 'cfm.base_model.model.estimator.transformer_blocks.9.attn.to_v.base_layer.bias', 'cfm.base_model.model.estimator.transformer_blocks.9.attn.to_out.0.base_layer.weight', 'cfm.base_model.model.estimator.transformer_blocks.9.attn.to_out.0.base_layer.bias', 'cfm.base_model.model.estimator.transformer_blocks.9.ff.ff.0.0.weight', 'cfm.base_model.model.estimator.transformer_blocks.9.ff.ff.0.0.bias', 'cfm.base_model.model.estimator.transformer_blocks.9.ff.ff.2.weight', 'cfm.base_model.model.estimator.transformer_blocks.9.ff.ff.2.bias', 'cfm.base_model.model.estimator.transformer_blocks.10.attn_norm.linear.weight', 'cfm.base_model.model.estimator.transformer_blocks.10.attn_norm.linear.bias', 'cfm.base_model.model.estimator.transformer_blocks.10.attn.to_q.base_layer.weight', 'cfm.base_model.model.estimator.transformer_blocks.10.attn.to_q.base_layer.bias', 'cfm.base_model.model.estimator.transformer_blocks.10.attn.to_k.base_layer.weight', 'cfm.base_model.model.estimator.transformer_blocks.10.attn.to_k.base_layer.bias', 'cfm.base_model.model.estimator.transformer_blocks.10.attn.to_v.base_layer.weight', 'cfm.base_model.model.estimator.transformer_blocks.10.attn.to_v.base_layer.bias', 'cfm.base_model.model.estimator.transformer_blocks.10.attn.to_out.0.base_layer.weight', 'cfm.base_model.model.estimator.transformer_blocks.10.attn.to_out.0.base_layer.bias', 'cfm.base_model.model.estimator.transformer_blocks.10.ff.ff.0.0.weight', 'cfm.base_model.model.estimator.transformer_blocks.10.ff.ff.0.0.bias', 'cfm.base_model.model.estimator.transformer_blocks.10.ff.ff.2.weight', 'cfm.base_model.model.estimator.transformer_blocks.10.ff.ff.2.bias', 'cfm.base_model.model.estimator.transformer_blocks.11.attn_norm.linear.weight', 'cfm.base_model.model.estimator.transformer_blocks.11.attn_norm.linear.bias', 'cfm.base_model.model.estimator.transformer_blocks.11.attn.to_q.base_layer.weight', 'cfm.base_model.model.estimator.transformer_blocks.11.attn.to_q.base_layer.bias', 'cfm.base_model.model.estimator.transformer_blocks.11.attn.to_k.base_layer.weight', 'cfm.base_model.model.estimator.transformer_blocks.11.attn.to_k.base_layer.bias', 'cfm.base_model.model.estimator.transformer_blocks.11.attn.to_v.base_layer.weight', 'cfm.base_model.model.estimator.transformer_blocks.11.attn.to_v.base_layer.bias', 'cfm.base_model.model.estimator.transformer_blocks.11.attn.to_out.0.base_layer.weight', 'cfm.base_model.model.estimator.transformer_blocks.11.attn.to_out.0.base_layer.bias', 'cfm.base_model.model.estimator.transformer_blocks.11.ff.ff.0.0.weight', 'cfm.base_model.model.estimator.transformer_blocks.11.ff.ff.0.0.bias', 'cfm.base_model.model.estimator.transformer_blocks.11.ff.ff.2.weight', 'cfm.base_model.model.estimator.transformer_blocks.11.ff.ff.2.bias', 'cfm.base_model.model.estimator.transformer_blocks.12.attn_norm.linear.weight', 'cfm.base_model.model.estimator.transformer_blocks.12.attn_norm.linear.bias', 'cfm.base_model.model.estimator.transformer_blocks.12.attn.to_q.base_layer.weight', 'cfm.base_model.model.estimator.transformer_blocks.12.attn.to_q.base_layer.bias', 'cfm.base_model.model.estimator.transformer_blocks.12.attn.to_k.base_layer.weight', 'cfm.base_model.model.estimator.transformer_blocks.12.attn.to_k.base_layer.bias', 'cfm.base_model.model.estimator.transformer_blocks.12.attn.to_v.base_layer.weight', 'cfm.base_model.model.estimator.transformer_blocks.12.attn.to_v.base_layer.bias', 'cfm.base_model.model.estimator.transformer_blocks.12.attn.to_out.0.base_layer.weight', 'cfm.base_model.model.estimator.transformer_blocks.12.attn.to_out.0.base_layer.bias', 'cfm.base_model.model.estimator.transformer_blocks.12.ff.ff.0.0.weight', 'cfm.base_model.model.estimator.transformer_blocks.12.ff.ff.0.0.bias', 'cfm.base_model.model.estimator.transformer_blocks.12.ff.ff.2.weight', 'cfm.base_model.model.estimator.transformer_blocks.12.ff.ff.2.bias', 'cfm.base_model.model.estimator.transformer_blocks.13.attn_norm.linear.weight', 'cfm.base_model.model.estimator.transformer_blocks.13.attn_norm.linear.bias', 'cfm.base_model.model.estimator.transformer_blocks.13.attn.to_q.base_layer.weight', 'cfm.base_model.model.estimator.transformer_blocks.13.attn.to_q.base_layer.bias', 'cfm.base_model.model.estimator.transformer_blocks.13.attn.to_k.base_layer.weight', 'cfm.base_model.model.estimator.transformer_blocks.13.attn.to_k.base_layer.bias', 'cfm.base_model.model.estimator.transformer_blocks.13.attn.to_v.base_layer.weight', 'cfm.base_model.model.estimator.transformer_blocks.13.attn.to_v.base_layer.bias', 'cfm.base_model.model.estimator.transformer_blocks.13.attn.to_out.0.base_layer.weight', 'cfm.base_model.model.estimator.transformer_blocks.13.attn.to_out.0.base_layer.bias', 'cfm.base_model.model.estimator.transformer_blocks.13.ff.ff.0.0.weight', 'cfm.base_model.model.estimator.transformer_blocks.13.ff.ff.0.0.bias', 'cfm.base_model.model.estimator.transformer_blocks.13.ff.ff.2.weight', 'cfm.base_model.model.estimator.transformer_blocks.13.ff.ff.2.bias', 'cfm.base_model.model.estimator.transformer_blocks.14.attn_norm.linear.weight', 'cfm.base_model.model.estimator.transformer_blocks.14.attn_norm.linear.bias', 'cfm.base_model.model.estimator.transformer_blocks.14.attn.to_q.base_layer.weight', 'cfm.base_model.model.estimator.transformer_blocks.14.attn.to_q.base_layer.bias', 'cfm.base_model.model.estimator.transformer_blocks.14.attn.to_k.base_layer.weight', 'cfm.base_model.model.estimator.transformer_blocks.14.attn.to_k.base_layer.bias', 'cfm.base_model.model.estimator.transformer_blocks.14.attn.to_v.base_layer.weight', 'cfm.base_model.model.estimator.transformer_blocks.14.attn.to_v.base_layer.bias', 'cfm.base_model.model.estimator.transformer_blocks.14.attn.to_out.0.base_layer.weight', 'cfm.base_model.model.estimator.transformer_blocks.14.attn.to_out.0.base_layer.bias', 'cfm.base_model.model.estimator.transformer_blocks.14.ff.ff.0.0.weight', 'cfm.base_model.model.estimator.transformer_blocks.14.ff.ff.0.0.bias', 'cfm.base_model.model.estimator.transformer_blocks.14.ff.ff.2.weight', 'cfm.base_model.model.estimator.transformer_blocks.14.ff.ff.2.bias', 'cfm.base_model.model.estimator.transformer_blocks.15.attn_norm.linear.weight', 'cfm.base_model.model.estimator.transformer_blocks.15.attn_norm.linear.bias', 'cfm.base_model.model.estimator.transformer_blocks.15.attn.to_q.base_layer.weight', 'cfm.base_model.model.estimator.transformer_blocks.15.attn.to_q.base_layer.bias', 'cfm.base_model.model.estimator.transformer_blocks.15.attn.to_k.base_layer.weight', 'cfm.base_model.model.estimator.transformer_blocks.15.attn.to_k.base_layer.bias', 'cfm.base_model.model.estimator.transformer_blocks.15.attn.to_v.base_layer.weight', 'cfm.base_model.model.estimator.transformer_blocks.15.attn.to_v.base_layer.bias', 'cfm.base_model.model.estimator.transformer_blocks.15.attn.to_out.0.base_layer.weight', 'cfm.base_model.model.estimator.transformer_blocks.15.attn.to_out.0.base_layer.bias', 'cfm.base_model.model.estimator.transformer_blocks.15.ff.ff.0.0.weight', 'cfm.base_model.model.estimator.transformer_blocks.15.ff.ff.0.0.bias', 'cfm.base_model.model.estimator.transformer_blocks.15.ff.ff.2.weight', 'cfm.base_model.model.estimator.transformer_blocks.15.ff.ff.2.bias', 'cfm.base_model.model.estimator.transformer_blocks.16.attn_norm.linear.weight', 'cfm.base_model.model.estimator.transformer_blocks.16.attn_norm.linear.bias', 'cfm.base_model.model.estimator.transformer_blocks.16.attn.to_q.base_layer.weight', 'cfm.base_model.model.estimator.transformer_blocks.16.attn.to_q.base_layer.bias', 'cfm.base_model.model.estimator.transformer_blocks.16.attn.to_k.base_layer.weight', 'cfm.base_model.model.estimator.transformer_blocks.16.attn.to_k.base_layer.bias', 'cfm.base_model.model.estimator.transformer_blocks.16.attn.to_v.base_layer.weight', 'cfm.base_model.model.estimator.transformer_blocks.16.attn.to_v.base_layer.bias', 'cfm.base_model.model.estimator.transformer_blocks.16.attn.to_out.0.base_layer.weight', 'cfm.base_model.model.estimator.transformer_blocks.16.attn.to_out.0.base_layer.bias', 'cfm.base_model.model.estimator.transformer_blocks.16.ff.ff.0.0.weight', 'cfm.base_model.model.estimator.transformer_blocks.16.ff.ff.0.0.bias', 'cfm.base_model.model.estimator.transformer_blocks.16.ff.ff.2.weight', 'cfm.base_model.model.estimator.transformer_blocks.16.ff.ff.2.bias', 'cfm.base_model.model.estimator.transformer_blocks.17.attn_norm.linear.weight', 'cfm.base_model.model.estimator.transformer_blocks.17.attn_norm.linear.bias', 'cfm.base_model.model.estimator.transformer_blocks.17.attn.to_q.base_layer.weight', 'cfm.base_model.model.estimator.transformer_blocks.17.attn.to_q.base_layer.bias', 'cfm.base_model.model.estimator.transformer_blocks.17.attn.to_k.base_layer.weight', 'cfm.base_model.model.estimator.transformer_blocks.17.attn.to_k.base_layer.bias', 'cfm.base_model.model.estimator.transformer_blocks.17.attn.to_v.base_layer.weight', 'cfm.base_model.model.estimator.transformer_blocks.17.attn.to_v.base_layer.bias', 'cfm.base_model.model.estimator.transformer_blocks.17.attn.to_out.0.base_layer.weight', 'cfm.base_model.model.estimator.transformer_blocks.17.attn.to_out.0.base_layer.bias', 'cfm.base_model.model.estimator.transformer_blocks.17.ff.ff.0.0.weight', 'cfm.base_model.model.estimator.transformer_blocks.17.ff.ff.0.0.bias', 'cfm.base_model.model.estimator.transformer_blocks.17.ff.ff.2.weight', 'cfm.base_model.model.estimator.transformer_blocks.17.ff.ff.2.bias', 'cfm.base_model.model.estimator.transformer_blocks.18.attn_norm.linear.weight', 'cfm.base_model.model.estimator.transformer_blocks.18.attn_norm.linear.bias', 'cfm.base_model.model.estimator.transformer_blocks.18.attn.to_q.base_layer.weight', 'cfm.base_model.model.estimator.transformer_blocks.18.attn.to_q.base_layer.bias', 'cfm.base_model.model.estimator.transformer_blocks.18.attn.to_k.base_layer.weight', 'cfm.base_model.model.estimator.transformer_blocks.18.attn.to_k.base_layer.bias', 'cfm.base_model.model.estimator.transformer_blocks.18.attn.to_v.base_layer.weight', 'cfm.base_model.model.estimator.transformer_blocks.18.attn.to_v.base_layer.bias', 'cfm.base_model.model.estimator.transformer_blocks.18.attn.to_out.0.base_layer.weight', 'cfm.base_model.model.estimator.transformer_blocks.18.attn.to_out.0.base_layer.bias', 'cfm.base_model.model.estimator.transformer_blocks.18.ff.ff.0.0.weight', 'cfm.base_model.model.estimator.transformer_blocks.18.ff.ff.0.0.bias', 'cfm.base_model.model.estimator.transformer_blocks.18.ff.ff.2.weight', 'cfm.base_model.model.estimator.transformer_blocks.18.ff.ff.2.bias', 'cfm.base_model.model.estimator.transformer_blocks.19.attn_norm.linear.weight', 'cfm.base_model.model.estimator.transformer_blocks.19.attn_norm.linear.bias', 'cfm.base_model.model.estimator.transformer_blocks.19.attn.to_q.base_layer.weight', 'cfm.base_model.model.estimator.transformer_blocks.19.attn.to_q.base_layer.bias', 'cfm.base_model.model.estimator.transformer_blocks.19.attn.to_k.base_layer.weight', 'cfm.base_model.model.estimator.transformer_blocks.19.attn.to_k.base_layer.bias', 'cfm.base_model.model.estimator.transformer_blocks.19.attn.to_v.base_layer.weight', 'cfm.base_model.model.estimator.transformer_blocks.19.attn.to_v.base_layer.bias', 'cfm.base_model.model.estimator.transformer_blocks.19.attn.to_out.0.base_layer.weight', 'cfm.base_model.model.estimator.transformer_blocks.19.attn.to_out.0.base_layer.bias', 'cfm.base_model.model.estimator.transformer_blocks.19.ff.ff.0.0.weight', 'cfm.base_model.model.estimator.transformer_blocks.19.ff.ff.0.0.bias', 'cfm.base_model.model.estimator.transformer_blocks.19.ff.ff.2.weight', 'cfm.base_model.model.estimator.transformer_blocks.19.ff.ff.2.bias', 'cfm.base_model.model.estimator.transformer_blocks.20.attn_norm.linear.weight', 'cfm.base_model.model.estimator.transformer_blocks.20.attn_norm.linear.bias', 'cfm.base_model.model.estimator.transformer_blocks.20.attn.to_q.base_layer.weight', 'cfm.base_model.model.estimator.transformer_blocks.20.attn.to_q.base_layer.bias', 'cfm.base_model.model.estimator.transformer_blocks.20.attn.to_k.base_layer.weight', 'cfm.base_model.model.estimator.transformer_blocks.20.attn.to_k.base_layer.bias', 'cfm.base_model.model.estimator.transformer_blocks.20.attn.to_v.base_layer.weight', 'cfm.base_model.model.estimator.transformer_blocks.20.attn.to_v.base_layer.bias', 'cfm.base_model.model.estimator.transformer_blocks.20.attn.to_out.0.base_layer.weight', 'cfm.base_model.model.estimator.transformer_blocks.20.attn.to_out.0.base_layer.bias', 'cfm.base_model.model.estimator.transformer_blocks.20.ff.ff.0.0.weight', 'cfm.base_model.model.estimator.transformer_blocks.20.ff.ff.0.0.bias', 'cfm.base_model.model.estimator.transformer_blocks.20.ff.ff.2.weight', 'cfm.base_model.model.estimator.transformer_blocks.20.ff.ff.2.bias', 'cfm.base_model.model.estimator.transformer_blocks.21.attn_norm.linear.weight', 'cfm.base_model.model.estimator.transformer_blocks.21.attn_norm.linear.bias', 'cfm.base_model.model.estimator.transformer_blocks.21.attn.to_q.base_layer.weight', 'cfm.base_model.model.estimator.transformer_blocks.21.attn.to_q.base_layer.bias', 'cfm.base_model.model.estimator.transformer_blocks.21.attn.to_k.base_layer.weight', 'cfm.base_model.model.estimator.transformer_blocks.21.attn.to_k.base_layer.bias', 'cfm.base_model.model.estimator.transformer_blocks.21.attn.to_v.base_layer.weight', 'cfm.base_model.model.estimator.transformer_blocks.21.attn.to_v.base_layer.bias', 'cfm.base_model.model.estimator.transformer_blocks.21.attn.to_out.0.base_layer.weight', 'cfm.base_model.model.estimator.transformer_blocks.21.attn.to_out.0.base_layer.bias', 'cfm.base_model.model.estimator.transformer_blocks.21.ff.ff.0.0.weight', 'cfm.base_model.model.estimator.transformer_blocks.21.ff.ff.0.0.bias', 'cfm.base_model.model.estimator.transformer_blocks.21.ff.ff.2.weight', 'cfm.base_model.model.estimator.transformer_blocks.21.ff.ff.2.bias', 'cfm.base_model.model.estimator.norm_out.linear.weight', 'cfm.base_model.model.estimator.norm_out.linear.bias', 'cfm.base_model.model.estimator.proj_out.weight', 'cfm.base_model.model.estimator.proj_out.bias'], unexpected_keys=[])
+Loading BERT weights from /mnt/w/g/GPT-SoVITS-v5-20261006nvidia50x0/GPT_SoVITS/pretrained_models/chinese-roberta-wwm-ext-large
+Loading CNHuBERT weights from /mnt/w/g/GPT-SoVITS-v5-20261006nvidia50x0/GPT_SoVITS/pretrained_models/chinese-hubert-base
+INFO:     Started server process [4650]
+INFO:     Waiting for application startup.
+INFO:     Application startup complete.
+INFO:     Uvicorn running on http://127.0.0.1:9880 (Press CTRL+C to quit)
+INFO:     127.0.0.1:57370 - "GET /control HTTP/1.1" 400 Bad Request
+INFO:     127.0.0.1:57402 - "GET /control HTTP/1.1" 400 Bad Request
+INFO:     127.0.0.1:57420 - "GET /control HTTP/1.1" 400 Bad Request
+False False False
+Set seed to 1234
+Parallel Inference Mode Enabled
+When parallel inference mode is enabled, SoVITS V3/4 models do not support bucket processing; bucket processing has been automatically disabled.
+Actual Input Reference Text: 就比如说第一个句子，定语只是一个形容词handsome,如果把这个handsome转换成定语从句的话，那就是who is handsome。
+############ Segment Text ############
+Actual Input Target Text:
+大多数情况下，as所代替的一般情况下就是整个句子中的主句。在定语从句中， as主要被翻译为正如。
+Actual Input Target Text (after sentence segmentation):
+['大多数情况下，as所代替的一般情况下就是整个句子中的主句。在定语从句中， as主要被翻译为正如。']
+############ Extract Text BERT Features ############
+  0%|          | 0/1 [00:00<?, ?it/s]100%|██████████| 1/1 [00:00<00:00,  1.31it/s]100%|██████████| 1/1 [00:00<00:00,  1.31it/s]
+############ 推理 ############
+Processed text from the frontend (per sentence): ['大多数情况下,as所代替的一般情况下就是整个句子中的主句.在定语从句中,as主要被翻译为正如.']
+############ Predict Semantic Token ############
+  0%|          | 0/1500 [00:00<?, ?it/s]  0%|          | 1/1500 [00:00<13:11,  1.89it/s]  0%|          | 5/1500 [00:00<02:31,  9.84it/s]  1%|          | 9/1500 [00:00<01:29, 16.60it/s]  1%|          | 13/1500 [00:00<01:08, 21.81it/s]  1%|          | 17/1500 [00:00<00:57, 25.76it/s]  1%|▏         | 21/1500 [00:01<00:51, 28.83it/s]  2%|▏         | 25/1500 [00:01<00:47, 30.96it/s]  2%|▏         | 29/1500 [00:01<00:45, 32.16it/s]  2%|▏         | 33/1500 [00:01<00:44, 33.19it/s]  2%|▏         | 37/1500 [00:01<00:43, 33.84it/s]  3%|▎         | 41/1500 [00:01<00:42, 34.31it/s]  3%|▎         | 45/1500 [00:01<00:41, 34.97it/s]  3%|▎         | 49/1500 [00:01<00:41, 35.32it/s]  4%|▎         | 53/1500 [00:01<00:40, 35.62it/s]  4%|▍         | 57/1500 [00:02<00:40, 35.86it/s]  4%|▍         | 61/1500 [00:02<00:39, 36.06it/s]  4%|▍         | 65/1500 [00:02<00:39, 36.17it/s]  5%|▍         | 69/1500 [00:02<00:39, 36.01it/s]  5%|▍         | 73/1500 [00:02<00:39, 35.70it/s]  5%|▌         | 77/1500 [00:02<00:39, 35.66it/s]  5%|▌         | 81/1500 [00:02<00:39, 35.86it/s]  6%|▌         | 85/1500 [00:02<00:39, 35.87it/s]  6%|▌         | 89/1500 [00:02<00:39, 35.94it/s]  6%|▌         | 93/1500 [00:03<00:39, 35.95it/s]  6%|▋         | 97/1500 [00:03<00:38, 36.14it/s]  7%|▋         | 101/1500 [00:03<00:38, 36.15it/s]  7%|▋         | 105/1500 [00:03<00:38, 36.09it/s]  7%|▋         | 109/1500 [00:03<00:39, 35.62it/s]  8%|▊         | 113/1500 [00:03<00:39, 35.22it/s]  8%|▊         | 117/1500 [00:03<00:39, 35.08it/s]  8%|▊         | 121/1500 [00:03<00:39, 35.12it/s]  8%|▊         | 125/1500 [00:03<00:39, 34.91it/s]  9%|▊         | 129/1500 [00:04<00:39, 35.03it/s]  9%|▉         | 133/1500 [00:04<00:39, 34.98it/s]  9%|▉         | 137/1500 [00:04<00:38, 35.11it/s]  9%|▉         | 141/1500 [00:04<00:38, 35.29it/s] 10%|▉         | 145/1500 [00:04<00:38, 35.30it/s] 10%|▉         | 149/1500 [00:04<00:38, 35.27it/s] 10%|█         | 153/1500 [00:04<00:38, 35.07it/s] 10%|█         | 157/1500 [00:04<00:38, 35.01it/s] 11%|█         | 161/1500 [00:05<00:38, 34.73it/s] 11%|█         | 165/1500 [00:05<00:38, 34.87it/s] 11%|█▏        | 169/1500 [00:05<00:38, 34.95it/s] 12%|█▏        | 173/1500 [00:05<00:37, 35.09it/s] 12%|█▏        | 177/1500 [00:05<00:37, 35.10it/s]T2S Decoding EOS [219 -> 399]
+ 12%|█▏        | 179/1500 [00:05<00:40, 32.23it/s]
+############ Synthesize Audio ############
+Parallel Synthesis in Progress...
+9.460	0.764	5.556	394.195
+INFO:     127.0.0.1:57422 - "POST /tts HTTP/1.1" 200 OK
+ERROR:    Exception in ASGI application
+Traceback (most recent call last):
+  File "/opt/hostedtoolcache/Python/3.12.16/x64/lib/python3.12/site-packages/uvicorn/protocols/http/httptools_impl.py", line 422, in run_asgi
+    result = await app(  # type: ignore[func-returns-value]
+             ^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^
+  File "/opt/hostedtoolcache/Python/3.12.16/x64/lib/python3.12/site-packages/uvicorn/middleware/proxy_headers.py", line 63, in __call__
+    return await self.app(scope, receive, send)
+           ^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^
+  File "/opt/hostedtoolcache/Python/3.12.16/x64/lib/python3.12/site-packages/fastapi/applications.py", line 1054, in __call__
+    await super().__call__(scope, receive, send)
+  File "/opt/hostedtoolcache/Python/3.12.16/x64/lib/python3.12/site-packages/starlette/applications.py", line 113, in __call__
+    await self.middleware_stack(scope, receive, send)
+  File "/opt/hostedtoolcache/Python/3.12.16/x64/lib/python3.12/site-packages/starlette/middleware/errors.py", line 165, in __call__
+    await self.app(scope, receive, _send)
+  File "/opt/hostedtoolcache/Python/3.12.16/x64/lib/python3.12/site-packages/starlette/middleware/exceptions.py", line 62, in __call__
+    await wrap_app_handling_exceptions(self.app, conn)(scope, receive, send)
+  File "/opt/hostedtoolcache/Python/3.12.16/x64/lib/python3.12/site-packages/starlette/_exception_handler.py", line 51, in wrapped_app
+    await app(scope, receive, sender)
+  File "/opt/hostedtoolcache/Python/3.12.16/x64/lib/python3.12/site-packages/starlette/routing.py", line 715, in __call__
+    await self.middleware_stack(scope, receive, send)
+  File "/opt/hostedtoolcache/Python/3.12.16/x64/lib/python3.12/site-packages/starlette/routing.py", line 735, in app
+    await route.handle(scope, receive, send)
+  File "/opt/hostedtoolcache/Python/3.12.16/x64/lib/python3.12/site-packages/starlette/routing.py", line 288, in handle
+    await self.app(scope, receive, send)
+  File "/opt/hostedtoolcache/Python/3.12.16/x64/lib/python3.12/site-packages/starlette/routing.py", line 76, in app
+    await wrap_app_handling_exceptions(app, request)(scope, receive, send)
+  File "/opt/hostedtoolcache/Python/3.12.16/x64/lib/python3.12/site-packages/starlette/_exception_handler.py", line 51, in wrapped_app
+    await app(scope, receive, sender)
+  File "/opt/hostedtoolcache/Python/3.12.16/x64/lib/python3.12/site-packages/starlette/routing.py", line 73, in app
+    response = await f(request)
+               ^^^^^^^^^^^^^^^^
+  File "/opt/hostedtoolcache/Python/3.12.16/x64/lib/python3.12/site-packages/fastapi/routing.py", line 301, in app
+    raw_response = await run_endpoint_function(
+                   ^^^^^^^^^^^^^^^^^^^^^^^^^^^^
+  File "/opt/hostedtoolcache/Python/3.12.16/x64/lib/python3.12/site-packages/fastapi/routing.py", line 212, in run_endpoint_function
+    return await dependant.call(**values)
+           ^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^
+  File "/mnt/w/g/GPT-SoVITS-v5-20261006nvidia50x0/api_v2.py", line 458, in control
+    handle_control(command)
+  File "/mnt/w/g/GPT-SoVITS-v5-20261006nvidia50x0/api_v2.py", line 308, in handle_control
+    exit(0)
+  File "<frozen _sitebuiltins>", line 26, in __call__
+SystemExit: 0
+INFO:     127.0.0.1:42030 - "GET /control?command=exit HTTP/1.1" 500 Internal Server Error
+INFO:     Shutting down
+INFO:     Waiting for application shutdown.
+INFO:     Application shutdown complete.
+INFO:     Finished server process [4650]
+
+===== 声音分身 18.6 启动推理服务 2026-12-13 16:51:13（端口 9880，模型 base-g10）=====
+Warning: CUDA is not available, set device to CPU.
+---------------------------------------------TTS Config---------------------------------------------
+device              : cpu
+is_half             : False
+version             : v5dev
+t2s_weights_path    : /mnt/w/g/GPT-SoVITS-v5-20261006nvidia50x0/GPT_weights_v5dev/vt_6c65d5-e10.ckpt
+vits_weights_path   : /mnt/w/g/GPT-SoVITS-v5-20261006nvidia50x0/GPT_SoVITS/pretrained_models/gsv-v5-pretrained/s2Gv5dev.pth
+bert_base_path      : /mnt/w/g/GPT-SoVITS-v5-20261006nvidia50x0/GPT_SoVITS/pretrained_models/chinese-roberta-wwm-ext-large
+cnhuhbert_base_path : /mnt/w/g/GPT-SoVITS-v5-20261006nvidia50x0/GPT_SoVITS/pretrained_models/chinese-hubert-base
+----------------------------------------------------------------------------------------------------
+
+Loading Text2Semantic weights from /mnt/w/g/GPT-SoVITS-v5-20261006nvidia50x0/GPT_weights_v5dev/vt_6c65d5-e10.ckpt
+Removing weight norm...
+loading vocoder <All keys matched successfully>
+Loading VITS weights from /mnt/w/g/GPT-SoVITS-v5-20261006nvidia50x0/GPT_SoVITS/pretrained_models/gsv-v5-pretrained/s2Gv5dev.pth. <All keys matched successfully>
+Loading BERT weights from /mnt/w/g/GPT-SoVITS-v5-20261006nvidia50x0/GPT_SoVITS/pretrained_models/chinese-roberta-wwm-ext-large
+Loading CNHuBERT weights from /mnt/w/g/GPT-SoVITS-v5-20261006nvidia50x0/GPT_SoVITS/pretrained_models/chinese-hubert-base
+INFO:     Started server process [4223]
+INFO:     Waiting for application startup.
+INFO:     Application startup complete.
+INFO:     Uvicorn running on http://127.0.0.1:9880 (Press CTRL+C to quit)
+INFO:     127.0.0.1:43744 - "GET /control HTTP/1.1" 400 Bad Request
+INFO:     127.0.0.1:43760 - "GET /control HTTP/1.1" 400 Bad Request
+INFO:     127.0.0.1:43772 - "GET /control HTTP/1.1" 400 Bad Request
+False False False
+Set seed to 1234
+Parallel Inference Mode Enabled
+When parallel inference mode is enabled, SoVITS V3/4 models do not support bucket processing; bucket processing has been automatically disabled.
+Actual Input Reference Text: 就比如说第一个句子，定语只是一个形容词handsome,如果把这个handsome转换成定语从句的话，那就是who is handsome。
+############ Segment Text ############
+Actual Input Target Text:
+大多数情况下，as所代替的一般情况下就是整个句子中的主句。在定语从句中， as主要被翻译为正如。
+Actual Input Target Text (after sentence segmentation):
+['大多数情况下，as所代替的一般情况下就是整个句子中的主句。在定语从句中， as主要被翻译为正如。']
+############ Extract Text BERT Features ############
+  0%|          | 0/1 [00:00<?, ?it/s]100%|██████████| 1/1 [00:00<00:00,  1.43it/s]100%|██████████| 1/1 [00:00<00:00,  1.43it/s]
+############ 推理 ############
+Processed text from the frontend (per sentence): ['大多数情况下,as所代替的一般情况下就是整个句子中的主句.在定语从句中,as主要被翻译为正如.']
+############ Predict Semantic Token ############
+  0%|          | 0/1500 [00:00<?, ?it/s]  0%|          | 1/1500 [00:00<11:08,  2.24it/s]  0%|          | 5/1500 [00:00<02:14, 11.08it/s]  1%|          | 9/1500 [00:00<01:23, 17.86it/s]  1%|          | 13/1500 [00:00<01:04, 22.94it/s]  1%|          | 17/1500 [00:00<00:55, 26.61it/s]  1%|▏         | 21/1500 [00:01<00:50, 29.09it/s]  2%|▏         | 25/1500 [00:01<00:47, 30.73it/s]  2%|▏         | 29/1500 [00:01<00:46, 31.64it/s]  2%|▏         | 33/1500 [00:01<00:45, 32.60it/s]  2%|▏         | 37/1500 [00:01<00:43, 33.28it/s]  3%|▎         | 41/1500 [00:01<00:43, 33.76it/s]  3%|▎         | 45/1500 [00:01<00:42, 34.18it/s]  3%|▎         | 49/1500 [00:01<00:41, 34.66it/s]  4%|▎         | 53/1500 [00:01<00:41, 34.95it/s]  4%|▍         | 57/1500 [00:02<00:41, 34.97it/s]  4%|▍         | 61/1500 [00:02<00:41, 34.89it/s]  4%|▍         | 65/1500 [00:02<00:41, 34.80it/s]  5%|▍         | 69/1500 [00:02<00:42, 33.47it/s]  5%|▍         | 73/1500 [00:02<00:42, 33.48it/s]  5%|▌         | 77/1500 [00:02<00:42, 33.75it/s]  5%|▌         | 81/1500 [00:02<00:41, 33.95it/s]  6%|▌         | 85/1500 [00:02<00:41, 34.26it/s]  6%|▌         | 89/1500 [00:02<00:40, 34.65it/s]  6%|▌         | 93/1500 [00:03<00:40, 34.86it/s]  6%|▋         | 97/1500 [00:03<00:40, 34.98it/s]  7%|▋         | 101/1500 [00:03<00:39, 35.08it/s]  7%|▋         | 105/1500 [00:03<00:39, 35.17it/s]  7%|▋         | 109/1500 [00:03<00:41, 33.61it/s]  8%|▊         | 113/1500 [00:03<00:41, 33.40it/s]  8%|▊         | 117/1500 [00:03<00:41, 33.51it/s]  8%|▊         | 121/1500 [00:03<00:41, 33.63it/s]  8%|▊         | 125/1500 [00:04<00:40, 33.69it/s]  9%|▊         | 129/1500 [00:04<00:40, 33.71it/s]  9%|▉         | 133/1500 [00:04<00:40, 33.76it/s]  9%|▉         | 137/1500 [00:04<00:39, 34.08it/s]  9%|▉         | 141/1500 [00:04<00:39, 34.21it/s] 10%|▉         | 145/1500 [00:04<00:39, 33.96it/s] 10%|▉         | 149/1500 [00:04<00:41, 32.58it/s] 10%|█         | 153/1500 [00:04<00:41, 32.77it/s] 10%|█         | 157/1500 [00:04<00:40, 33.28it/s] 11%|█         | 161/1500 [00:05<00:39, 33.65it/s] 11%|█         | 165/1500 [00:05<00:39, 33.84it/s] 11%|█▏        | 169/1500 [00:05<00:39, 34.06it/s] 12%|█▏        | 173/1500 [00:05<00:38, 34.21it/s] 12%|█▏        | 177/1500 [00:05<00:38, 34.17it/s] 12%|█▏        | 181/1500 [00:05<00:38, 34.21it/s] 12%|█▏        | 185/1500 [00:05<00:39, 33.61it/s] 13%|█▎        | 189/1500 [00:05<00:39, 33.05it/s]T2S Decoding EOS [219 -> 412]
+ 13%|█▎        | 192/1500 [00:06<00:41, 31.69it/s]
+############ Synthesize Audio ############
+Parallel Synthesis in Progress...
+7.939	0.702	6.061	359.581
+INFO:     127.0.0.1:43786 - "POST /tts HTTP/1.1" 200 OK
+INFO:     127.0.0.1:37608 - "GET /control HTTP/1.1" 400 Bad Request
+INFO:     127.0.0.1:37628 - "GET /control HTTP/1.1" 400 Bad Request
+False False False
+Set seed to 9153
+Parallel Inference Mode Enabled
+When parallel inference mode is enabled, SoVITS V3/4 models do not support bucket processing; bucket processing has been automatically disabled.
+Actual Input Reference Text: 那为什么是条件性省略呢？因为which也可以和介词一起提前到定语从句的句首。
+############ Segment Text ############
+Actual Input Target Text:
+。所以说，将它们合并成一个句子最好的方式，就是把后面的句子变成一个从句。
+Actual Input Target Text (after sentence segmentation):
+['。所以说，将它们合并成一个句子最好的方式，就是把后面的句子变成一个从句。']
+############ Extract Text BERT Features ############
+  0%|          | 0/1 [00:00<?, ?it/s]100%|██████████| 1/1 [00:00<00:00,  2.86it/s]100%|██████████| 1/1 [00:00<00:00,  2.86it/s]
+############ 推理 ############
+Processed text from the frontend (per sentence): ['.所以说,将它们合并成一个句子最好的方式,就是把后面的句子变成一个从句.']
+############ Predict Semantic Token ############
+  0%|          | 0/1500 [00:00<?, ?it/s]  0%|          | 1/1500 [00:00<07:44,  3.23it/s]  0%|          | 5/1500 [00:00<01:44, 14.37it/s]  1%|          | 9/1500 [00:00<01:09, 21.51it/s]  1%|          | 13/1500 [00:00<00:56, 26.26it/s]  1%|          | 17/1500 [00:00<00:50, 29.47it/s]  1%|▏         | 21/1500 [00:00<00:46, 31.63it/s]  2%|▏         | 25/1500 [00:00<00:44, 33.05it/s]  2%|▏         | 29/1500 [00:01<00:43, 33.76it/s]  2%|▏         | 33/1500 [00:01<00:43, 33.95it/s]  2%|▏         | 37/1500 [00:01<00:42, 34.53it/s]  3%|▎         | 41/1500 [00:01<00:41, 34.97it/s]  3%|▎         | 45/1500 [00:01<00:41, 35.31it/s]  3%|▎         | 49/1500 [00:01<00:40, 35.50it/s]  4%|▎         | 53/1500 [00:01<00:40, 35.64it/s]  4%|▍         | 57/1500 [00:01<00:40, 35.70it/s]  4%|▍         | 61/1500 [00:01<00:40, 35.67it/s]  4%|▍         | 65/1500 [00:02<00:40, 35.71it/s]  5%|▍         | 69/1500 [00:02<00:40, 35.65it/s]  5%|▍         | 73/1500 [00:02<00:40, 35.32it/s]  5%|▌         | 77/1500 [00:02<00:40, 35.27it/s]  5%|▌         | 81/1500 [00:02<00:40, 35.39it/s]  6%|▌         | 85/1500 [00:02<00:39, 35.41it/s]  6%|▌         | 89/1500 [00:02<00:39, 35.48it/s]  6%|▌         | 93/1500 [00:02<00:39, 35.50it/s]  6%|▋         | 97/1500 [00:02<00:39, 35.47it/s]  7%|▋         | 101/1500 [00:03<00:39, 35.42it/s]  7%|▋         | 105/1500 [00:03<00:39, 35.43it/s]  7%|▋         | 109/1500 [00:03<00:39, 35.37it/s]  8%|▊         | 113/1500 [00:03<00:39, 35.00it/s]  8%|▊         | 117/1500 [00:03<00:39, 34.87it/s]  8%|▊         | 121/1500 [00:03<00:39, 35.02it/s]  8%|▊         | 125/1500 [00:03<00:39, 35.12it/s]  9%|▊         | 129/1500 [00:03<00:39, 35.14it/s]  9%|▉         | 133/1500 [00:04<00:38, 35.34it/s]T2S Decoding EOS [163 -> 300]
+  9%|▉         | 136/1500 [00:04<00:41, 32.91it/s]
+############ Synthesize Audio ############
+Parallel Synthesis in Progress...
+1.196	0.350	4.135	302.183
+INFO:     127.0.0.1:37640 - "POST /tts HTTP/1.1" 200 OK
+INFO:     127.0.0.1:37640 - "GET /control HTTP/1.1" 400 Bad Request
+INFO:     127.0.0.1:56476 - "GET /control HTTP/1.1" 400 Bad Request
+False False False
+Set seed to 17072
+Parallel Inference Mode Enabled
+When parallel inference mode is enabled, SoVITS V3/4 models do not support bucket processing; bucket processing has been automatically disabled.
+Actual Input Reference Text: 就比如说第一个句子，定语只是一个形容词handsome,如果把这个handsome转换成定语从句的话，那就是who is handsome。
+############ Segment Text ############
+Actual Input Target Text:
+我们会在学习关系代词that的时候来讲解这个知识点。好，那接下来我们先来了解一下which和who这两个关系代词的主要区别是什么。
+Actual Input Target Text (after sentence segmentation):
+['我们会在学习关系代词that的时候来讲解这个知识点。好，那接下来我们先来了解一下which和who这两个关系代词的主要区别是什么。']
+############ Extract Text BERT Features ############
+  0%|          | 0/1 [00:00<?, ?it/s]100%|██████████| 1/1 [00:00<00:00,  1.10it/s]100%|██████████| 1/1 [00:00<00:00,  1.10it/s]
+############ 推理 ############
+Processed text from the frontend (per sentence): ['我们会在学习关系代词that的时候来讲解这个知识点.好,那接下来我们先来了解一下which和who这两个关系代词的主要区别是什么.']
+############ Predict Semantic Token ############
+  0%|          | 0/1500 [00:00<?, ?it/s]  0%|          | 1/1500 [00:00<11:33,  2.16it/s]  0%|          | 5/1500 [00:00<02:19, 10.69it/s]  1%|          | 9/1500 [00:00<01:26, 17.27it/s]  1%|          | 13/1500 [00:00<01:08, 21.76it/s]  1%|          | 17/1500 [00:00<00:58, 25.44it/s]  1%|▏         | 21/1500 [00:01<00:52, 28.26it/s]  2%|▏         | 25/1500 [00:01<00:49, 30.02it/s]  2%|▏         | 29/1500 [00:01<00:46, 31.43it/s]  2%|▏         | 33/1500 [00:01<00:44, 32.63it/s]  2%|▏         | 37/1500 [00:01<00:43, 33.44it/s]  3%|▎         | 41/1500 [00:01<00:43, 33.88it/s]  3%|▎         | 45/1500 [00:01<00:42, 34.21it/s]  3%|▎         | 49/1500 [00:01<00:41, 34.63it/s]  4%|▎         | 53/1500 [00:01<00:42, 34.03it/s]  4%|▍         | 57/1500 [00:02<00:43, 33.17it/s]  4%|▍         | 61/1500 [00:02<00:42, 33.71it/s]  4%|▍         | 65/1500 [00:02<00:41, 34.19it/s]  5%|▍         | 69/1500 [00:02<00:41, 34.55it/s]  5%|▍         | 73/1500 [00:02<00:40, 34.81it/s]  5%|▌         | 77/1500 [00:02<00:40, 35.08it/s]  5%|▌         | 81/1500 [00:02<00:40, 35.22it/s]  6%|▌         | 85/1500 [00:02<00:40, 35.18it/s]  6%|▌         | 89/1500 [00:02<00:40, 35.20it/s]  6%|▌         | 93/1500 [00:03<00:40, 35.06it/s]  6%|▋         | 97/1500 [00:03<00:41, 33.93it/s]  7%|▋         | 101/1500 [00:03<00:40, 34.17it/s]  7%|▋         | 105/1500 [00:03<00:40, 34.41it/s]  7%|▋         | 109/1500 [00:03<00:40, 34.52it/s]  8%|▊         | 113/1500 [00:03<00:40, 34.64it/s]  8%|▊         | 117/1500 [00:03<00:39, 34.70it/s]  8%|▊         | 121/1500 [00:03<00:39, 34.68it/s]  8%|▊         | 125/1500 [00:04<00:39, 34.64it/s]  9%|▊         | 129/1500 [00:04<00:39, 34.65it/s]  9%|▉         | 133/1500 [00:04<00:39, 34.51it/s]  9%|▉         | 137/1500 [00:04<00:39, 34.33it/s]  9%|▉         | 141/1500 [00:04<00:39, 34.32it/s] 10%|▉         | 145/1500 [00:04<00:39, 34.39it/s] 10%|▉         | 149/1500 [00:04<00:39, 34.45it/s] 10%|█         | 153/1500 [00:04<00:39, 34.47it/s] 10%|█         | 157/1500 [00:04<00:38, 34.49it/s] 11%|█         | 161/1500 [00:05<00:38, 34.50it/s] 11%|█         | 165/1500 [00:05<00:38, 34.51it/s] 11%|█▏        | 169/1500 [00:05<00:38, 34.45it/s] 12%|█▏        | 173/1500 [00:05<00:38, 34.37it/s] 12%|█▏        | 177/1500 [00:05<00:38, 34.09it/s] 12%|█▏        | 181/1500 [00:05<00:38, 34.10it/s] 12%|█▏        | 185/1500 [00:05<00:38, 34.17it/s] 13%|█▎        | 189/1500 [00:05<00:38, 34.22it/s] 13%|█▎        | 193/1500 [00:06<00:38, 34.22it/s] 13%|█▎        | 197/1500 [00:06<00:38, 34.22it/s] 13%|█▎        | 201/1500 [00:06<00:37, 34.22it/s] 14%|█▎        | 205/1500 [00:06<00:37, 34.20it/s] 14%|█▍        | 209/1500 [00:06<00:37, 34.19it/s] 14%|█▍        | 213/1500 [00:06<00:37, 34.14it/s] 14%|█▍        | 217/1500 [00:06<00:39, 32.88it/s] 15%|█▍        | 221/1500 [00:06<00:38, 32.84it/s] 15%|█▌        | 225/1500 [00:06<00:38, 33.08it/s]T2S Decoding EOS [219 -> 445]
+ 15%|█▌        | 225/1500 [00:07<00:39, 32.08it/s]
+############ Synthesize Audio ############
+Parallel Synthesis in Progress...
+1.758	0.912	7.017	395.048
+INFO:     127.0.0.1:56482 - "POST /tts HTTP/1.1" 200 OK
+INFO:     127.0.0.1:56482 - "GET /control HTTP/1.1" 400 Bad Request
+INFO:     127.0.0.1:39098 - "GET /control HTTP/1.1" 400 Bad Request
+False False False
+Set seed to 24991
+Parallel Inference Mode Enabled
+When parallel inference mode is enabled, SoVITS V3/4 models do not support bucket processing; bucket processing has been automatically disabled.
+Actual Input Reference Text: 就比如说on Sunday就是时间状语，at school就是地点状语，for the reason则是原因状语。
+############ Segment Text ############
+Actual Input Target Text:
+翻译成英文就是There are some nuts which Lucy bought on the table.
+Actual Input Target Text (after sentence segmentation):
+['翻译成英文就是There are some nuts which Lucy bought on the table.']
+############ Extract Text BERT Features ############
+  0%|          | 0/1 [00:00<?, ?it/s]100%|██████████| 1/1 [00:00<00:00,  5.64it/s]100%|██████████| 1/1 [00:00<00:00,  5.63it/s]
+############ 推理 ############
+Processed text from the frontend (per sentence): ['翻译成英文就是There are some nuts which Lucy bought on the table.']
+############ Predict Semantic Token ############
+  0%|          | 0/1500 [00:00<?, ?it/s]  0%|          | 1/1500 [00:00<06:48,  3.67it/s]  0%|          | 5/1500 [00:00<01:35, 15.65it/s]  1%|          | 9/1500 [00:00<01:05, 22.81it/s]  1%|          | 13/1500 [00:00<00:54, 27.34it/s]  1%|          | 17/1500 [00:00<00:48, 30.27it/s]  1%|▏         | 21/1500 [00:00<00:46, 31.60it/s]  2%|▏         | 25/1500 [00:00<00:46, 31.92it/s]  2%|▏         | 29/1500 [00:01<00:44, 33.29it/s]  2%|▏         | 33/1500 [00:01<00:42, 34.24it/s]  2%|▏         | 37/1500 [00:01<00:42, 34.78it/s]  3%|▎         | 41/1500 [00:01<00:41, 35.17it/s]  3%|▎         | 45/1500 [00:01<00:41, 35.41it/s]  3%|▎         | 49/1500 [00:01<00:40, 35.52it/s]  4%|▎         | 53/1500 [00:01<00:40, 35.63it/s]  4%|▍         | 57/1500 [00:01<00:40, 35.80it/s]  4%|▍         | 61/1500 [00:01<00:40, 35.90it/s]  4%|▍         | 65/1500 [00:02<00:40, 35.54it/s]  5%|▍         | 69/1500 [00:02<00:40, 35.45it/s]  5%|▍         | 73/1500 [00:02<00:40, 35.58it/s]  5%|▌         | 77/1500 [00:02<00:39, 35.70it/s]  5%|▌         | 81/1500 [00:02<00:39, 35.73it/s]T2S Decoding EOS [156 -> 238]
+  5%|▌         | 81/1500 [00:02<00:44, 31.92it/s]
+############ Synthesize Audio ############
+Parallel Synthesis in Progress...
+1.533	0.178	2.540	148.888
+INFO:     127.0.0.1:39110 - "POST /tts HTTP/1.1" 200 OK
+INFO:     127.0.0.1:39110 - "GET /control HTTP/1.1" 400 Bad Request
+INFO:     127.0.0.1:39806 - "GET /control HTTP/1.1" 400 Bad Request
+False False False
+Set seed to 32910
+Parallel Inference Mode Enabled
+When parallel inference mode is enabled, SoVITS V3/4 models do not support bucket processing; bucket processing has been automatically disabled.
+Actual Input Reference Text: 就比如说第一个句子，定语只是一个形容词handsome,如果把这个handsome转换成定语从句的话，那就是who is handsome。
+############ Segment Text ############
+Actual Input Target Text:
+包括在下面的这个例句中的先行词person,同样也是被形容词的最高级smartest所修饰和限定。
+Actual Input Target Text (after sentence segmentation):
+['包括在下面的这个例句中的先行词person,同样也是被形容词的最高级smartest所修饰和限定。']
+############ Extract Text BERT Features ############
+  0%|          | 0/1 [00:00<?, ?it/s]100%|██████████| 1/1 [00:00<00:00,  1.79it/s]100%|██████████| 1/1 [00:00<00:00,  1.79it/s]
+############ 推理 ############
+Processed text from the frontend (per sentence): ['包括在下面的这个例句中的先行词person,同样也是被形容词的最高级smartest所修饰和限定.']
+############ Predict Semantic Token ############
+  0%|          | 0/1500 [00:00<?, ?it/s]  0%|          | 1/1500 [00:00<11:22,  2.20it/s]  0%|          | 5/1500 [00:00<02:17, 10.84it/s]  1%|          | 9/1500 [00:00<01:25, 17.50it/s]  1%|          | 13/1500 [00:00<01:05, 22.57it/s]  1%|          | 17/1500 [00:00<00:56, 26.03it/s]  1%|▏         | 21/1500 [00:01<00:51, 28.61it/s]  2%|▏         | 25/1500 [00:01<00:48, 30.44it/s]  2%|▏         | 29/1500 [00:01<00:46, 31.75it/s]  2%|▏         | 33/1500 [00:01<00:44, 32.71it/s]  2%|▏         | 37/1500 [00:01<00:44, 32.79it/s]  3%|▎         | 41/1500 [00:01<00:45, 32.19it/s]  3%|▎         | 45/1500 [00:01<00:44, 32.89it/s]  3%|▎         | 49/1500 [00:01<00:43, 33.40it/s]  4%|▎         | 53/1500 [00:01<00:42, 33.76it/s]  4%|▍         | 57/1500 [00:02<00:42, 34.15it/s]  4%|▍         | 61/1500 [00:02<00:41, 34.60it/s]  4%|▍         | 65/1500 [00:02<00:41, 34.87it/s]  5%|▍         | 69/1500 [00:02<00:40, 35.08it/s]  5%|▍         | 73/1500 [00:02<00:40, 35.17it/s]  5%|▌         | 77/1500 [00:02<00:40, 34.96it/s]  5%|▌         | 81/1500 [00:02<00:42, 33.45it/s]  6%|▌         | 85/1500 [00:02<00:42, 33.39it/s]  6%|▌         | 89/1500 [00:03<00:41, 33.85it/s]  6%|▌         | 93/1500 [00:03<00:41, 34.24it/s]  6%|▋         | 97/1500 [00:03<00:40, 34.56it/s]  7%|▋         | 101/1500 [00:03<00:40, 34.79it/s]  7%|▋         | 105/1500 [00:03<00:39, 34.88it/s]  7%|▋         | 109/1500 [00:03<00:39, 34.95it/s]  8%|▊         | 113/1500 [00:03<00:40, 34.66it/s]  8%|▊         | 117/1500 [00:03<00:39, 34.71it/s]  8%|▊         | 121/1500 [00:03<00:39, 34.52it/s]  8%|▊         | 125/1500 [00:04<00:39, 34.52it/s]  9%|▊         | 129/1500 [00:04<00:39, 34.64it/s]  9%|▉         | 133/1500 [00:04<00:39, 34.75it/s]  9%|▉         | 137/1500 [00:04<00:39, 34.85it/s]  9%|▉         | 141/1500 [00:04<00:39, 34.82it/s] 10%|▉         | 145/1500 [00:04<00:38, 34.89it/s] 10%|▉         | 149/1500 [00:04<00:38, 34.92it/s] 10%|█         | 153/1500 [00:04<00:38, 34.90it/s] 10%|█         | 157/1500 [00:04<00:38, 34.88it/s] 11%|█         | 161/1500 [00:05<00:39, 34.00it/s] 11%|█         | 165/1500 [00:05<00:40, 33.36it/s] 11%|█▏        | 169/1500 [00:05<00:39, 33.83it/s] 12%|█▏        | 173/1500 [00:05<00:38, 34.16it/s]T2S Decoding EOS [219 -> 393]
+ 12%|█▏        | 173/1500 [00:05<00:41, 31.62it/s]
+############ Synthesize Audio ############
+Parallel Synthesis in Progress...
+1.680	0.560	5.473	311.988
+INFO:     127.0.0.1:39808 - "POST /tts HTTP/1.1" 200 OK
+INFO:     127.0.0.1:39808 - "GET /control HTTP/1.1" 400 Bad Request
+INFO:     127.0.0.1:40746 - "GET /control HTTP/1.1" 400 Bad Request
+False False False
+Set seed to 40829
+Parallel Inference Mode Enabled
+When parallel inference mode is enabled, SoVITS V3/4 models do not support bucket processing; bucket processing has been automatically disabled.
+Actual Input Reference Text: 就比如说第一个句子，定语只是一个形容词handsome,如果把这个handsome转换成定语从句的话，那就是who is handsome。
+############ Segment Text ############
+Actual Input Target Text:
+并且我们在这里需要注意的是，如果that这个关系代词在限定性定语从句中做了表语这个句子成分的情况下，那么它可以被省略。
+Actual Input Target Text (after sentence segmentation):
+['并且我们在这里需要注意的是，如果that这个关系代词在限定性定语从句中做了表语这个句子成分的情况下，那么它可以被省略。']
+############ Extract Text BERT Features ############
+  0%|          | 0/1 [00:00<?, ?it/s]100%|██████████| 1/1 [00:00<00:00,  1.78it/s]100%|██████████| 1/1 [00:00<00:00,  1.78it/s]
+############ 推理 ############
+Processed text from the frontend (per sentence): ['并且我们在这里需要注意的是,如果that这个关系代词在限定性定语从句中做了表语这个句子成分的情况下,那么它可以被省略.']
+############ Predict Semantic Token ############
+  0%|          | 0/1500 [00:00<?, ?it/s]  0%|          | 1/1500 [00:00<11:38,  2.14it/s]  0%|          | 5/1500 [00:00<02:20, 10.62it/s]  1%|          | 9/1500 [00:00<01:26, 17.15it/s]  1%|          | 13/1500 [00:00<01:07, 22.07it/s]  1%|          | 17/1500 [00:00<00:57, 25.69it/s]  1%|▏         | 21/1500 [00:01<00:52, 28.04it/s]  2%|▏         | 25/1500 [00:01<00:51, 28.91it/s]  2%|▏         | 29/1500 [00:01<00:47, 30.72it/s]  2%|▏         | 33/1500 [00:01<00:45, 32.13it/s]  2%|▏         | 37/1500 [00:01<00:44, 32.91it/s]  3%|▎         | 41/1500 [00:01<00:43, 33.62it/s]  3%|▎         | 45/1500 [00:01<00:42, 34.17it/s]  3%|▎         | 49/1500 [00:01<00:42, 34.23it/s]  4%|▎         | 53/1500 [00:01<00:42, 34.37it/s]  4%|▍         | 57/1500 [00:02<00:41, 34.40it/s]  4%|▍         | 61/1500 [00:02<00:42, 34.15it/s]  4%|▍         | 65/1500 [00:02<00:43, 32.93it/s]  5%|▍         | 69/1500 [00:02<00:43, 33.00it/s]  5%|▍         | 73/1500 [00:02<00:42, 33.39it/s]  5%|▌         | 77/1500 [00:02<00:41, 33.92it/s]  5%|▌         | 81/1500 [00:02<00:41, 34.33it/s]  6%|▌         | 85/1500 [00:02<00:40, 34.63it/s]  6%|▌         | 89/1500 [00:03<00:40, 34.78it/s]  6%|▌         | 93/1500 [00:03<00:40, 34.96it/s]  6%|▋         | 97/1500 [00:03<00:40, 35.07it/s]  7%|▋         | 101/1500 [00:03<00:39, 35.10it/s]  7%|▋         | 105/1500 [00:03<00:40, 34.71it/s]  7%|▋         | 109/1500 [00:03<00:40, 34.68it/s]  8%|▊         | 113/1500 [00:03<00:39, 34.79it/s]  8%|▊         | 117/1500 [00:03<00:39, 34.88it/s]  8%|▊         | 121/1500 [00:03<00:39, 34.93it/s]  8%|▊         | 125/1500 [00:04<00:39, 34.88it/s]  9%|▊         | 129/1500 [00:04<00:39, 34.91it/s]  9%|▉         | 133/1500 [00:04<00:39, 34.96it/s]  9%|▉         | 137/1500 [00:04<00:39, 34.90it/s]  9%|▉         | 141/1500 [00:04<00:38, 34.90it/s] 10%|▉         | 145/1500 [00:04<00:39, 34.69it/s] 10%|▉         | 149/1500 [00:04<00:39, 34.51it/s] 10%|█         | 153/1500 [00:04<00:38, 34.59it/s] 10%|█         | 157/1500 [00:04<00:38, 34.64it/s] 11%|█         | 161/1500 [00:05<00:38, 34.64it/s] 11%|█         | 165/1500 [00:05<00:38, 34.63it/s] 11%|█▏        | 169/1500 [00:05<00:38, 34.67it/s] 12%|█▏        | 173/1500 [00:05<00:38, 34.65it/s] 12%|█▏        | 177/1500 [00:05<00:38, 34.60it/s] 12%|█▏        | 181/1500 [00:05<00:38, 34.62it/s] 12%|█▏        | 185/1500 [00:05<00:38, 34.44it/s] 13%|█▎        | 189/1500 [00:05<00:38, 34.17it/s] 13%|█▎        | 193/1500 [00:06<00:38, 34.21it/s] 13%|█▎        | 197/1500 [00:06<00:37, 34.30it/s] 13%|█▎        | 201/1500 [00:06<00:37, 34.34it/s] 14%|█▎        | 205/1500 [00:06<00:37, 34.39it/s] 14%|█▍        | 209/1500 [00:06<00:37, 34.36it/s] 14%|█▍        | 213/1500 [00:06<00:37, 34.39it/s] 14%|█▍        | 217/1500 [00:06<00:37, 34.38it/s] 15%|█▍        | 221/1500 [00:06<00:37, 34.36it/s] 15%|█▌        | 225/1500 [00:06<00:37, 34.22it/s]T2S Decoding EOS [219 -> 446]
+ 15%|█▌        | 226/1500 [00:07<00:39, 32.17it/s]
+############ Synthesize Audio ############
+Parallel Synthesis in Progress...
+0.000	0.561	7.028	395.827
+INFO:     127.0.0.1:40754 - "POST /tts HTTP/1.1" 200 OK
+INFO:     127.0.0.1:40754 - "GET /control HTTP/1.1" 400 Bad Request
+INFO:     127.0.0.1:54796 - "GET /control HTTP/1.1" 400 Bad Request
+False False False
+Set seed to 48748
+Parallel Inference Mode Enabled
+When parallel inference mode is enabled, SoVITS V3/4 models do not support bucket processing; bucket processing has been automatically disabled.
+Actual Input Reference Text: 而下面的这个限定词some就只是表示所有数量的一部分。
+############ Segment Text ############
+Actual Input Target Text:
+通过以上的一系列分析和推理，我们可以得出一个结论。
+Actual Input Target Text (after sentence segmentation):
+['通过以上的一系列分析和推理，我们可以得出一个结论。']
+############ Extract Text BERT Features ############
+  0%|          | 0/1 [00:00<?, ?it/s]100%|██████████| 1/1 [00:00<00:00,  3.98it/s]100%|██████████| 1/1 [00:00<00:00,  3.97it/s]
+############ 推理 ############
+Processed text from the frontend (per sentence): ['通过以上的一系列分析和推理,我们可以得出一个结论.']
+############ Predict Semantic Token ############
+  0%|          | 0/1500 [00:00<?, ?it/s]  0%|          | 1/1500 [00:00<05:37,  4.44it/s]  0%|          | 5/1500 [00:00<01:28, 16.93it/s]  1%|          | 9/1500 [00:00<01:01, 24.24it/s]  1%|          | 13/1500 [00:00<00:51, 28.75it/s]  1%|          | 17/1500 [00:00<00:46, 31.60it/s]  1%|▏         | 21/1500 [00:00<00:44, 33.46it/s]  2%|▏         | 25/1500 [00:00<00:42, 34.71it/s]  2%|▏         | 29/1500 [00:00<00:41, 35.53it/s]  2%|▏         | 33/1500 [00:01<00:40, 36.03it/s]  2%|▏         | 37/1500 [00:01<00:40, 36.39it/s]  3%|▎         | 41/1500 [00:01<00:39, 36.60it/s]  3%|▎         | 45/1500 [00:01<00:40, 35.96it/s]  3%|▎         | 49/1500 [00:01<00:41, 35.10it/s]  4%|▎         | 53/1500 [00:01<00:40, 35.70it/s]  4%|▍         | 57/1500 [00:01<00:39, 36.12it/s]  4%|▍         | 61/1500 [00:01<00:39, 36.36it/s]  4%|▍         | 65/1500 [00:01<00:39, 36.56it/s]  5%|▍         | 69/1500 [00:02<00:39, 36.62it/s]  5%|▍         | 73/1500 [00:02<00:38, 36.66it/s]  5%|▌         | 77/1500 [00:02<00:38, 36.67it/s]  5%|▌         | 81/1500 [00:02<00:38, 36.67it/s]  6%|▌         | 85/1500 [00:02<00:38, 36.66it/s]T2S Decoding EOS [117 -> 206]
+  6%|▌         | 88/1500 [00:02<00:42, 33.32it/s]
+############ Synthesize Audio ############
+Parallel Synthesis in Progress...
+0.957	0.252	2.643	139.736
+INFO:     127.0.0.1:54802 - "POST /tts HTTP/1.1" 200 OK
+INFO:     127.0.0.1:54802 - "GET /control HTTP/1.1" 400 Bad Request
+INFO:     127.0.0.1:33986 - "GET /control HTTP/1.1" 400 Bad Request
+False False False
+Set seed to 56667
+Parallel Inference Mode Enabled
+When parallel inference mode is enabled, SoVITS V3/4 models do not support bucket processing; bucket processing has been automatically disabled.
+Actual Input Reference Text: 在这个场景中，what所代替的对象就是beer,并且beer它符合一个条件，那就是我想要的东西。
+############ Segment Text ############
+Actual Input Target Text:
+由此我们可以得出一个结论，关系副词没有办法像关系代词那样直接去代替先行词。
+Actual Input Target Text (after sentence segmentation):
+['由此我们可以得出一个结论，关系副词没有办法像关系代词那样直接去代替先行词。']
+############ Extract Text BERT Features ############
+  0%|          | 0/1 [00:00<?, ?it/s]100%|██████████| 1/1 [00:00<00:00,  2.61it/s]100%|██████████| 1/1 [00:00<00:00,  2.60it/s]
+############ 推理 ############
+Processed text from the frontend (per sentence): ['由此我们可以得出一个结论,关系副词没有办法像关系代词那样直接去代替先行词.']
+############ Predict Semantic Token ############
+  0%|          | 0/1500 [00:00<?, ?it/s]  0%|          | 1/1500 [00:00<08:53,  2.81it/s]  0%|          | 5/1500 [00:00<01:54, 13.02it/s]  1%|          | 9/1500 [00:00<01:14, 20.00it/s]  1%|          | 13/1500 [00:00<00:59, 24.79it/s]  1%|          | 17/1500 [00:00<00:54, 27.31it/s]  1%|▏         | 21/1500 [00:00<00:50, 29.02it/s]  2%|▏         | 25/1500 [00:01<00:47, 30.95it/s]  2%|▏         | 29/1500 [00:01<00:45, 32.30it/s]  2%|▏         | 33/1500 [00:01<00:44, 33.18it/s]  2%|▏         | 37/1500 [00:01<00:43, 33.84it/s]  3%|▎         | 41/1500 [00:01<00:42, 34.29it/s]  3%|▎         | 45/1500 [00:01<00:42, 34.61it/s]  3%|▎         | 49/1500 [00:01<00:41, 34.66it/s]  4%|▎         | 53/1500 [00:01<00:41, 34.82it/s]  4%|▍         | 57/1500 [00:01<00:41, 34.70it/s]  4%|▍         | 61/1500 [00:02<00:42, 34.13it/s]  4%|▍         | 65/1500 [00:02<00:41, 34.26it/s]  5%|▍         | 69/1500 [00:02<00:41, 34.49it/s]  5%|▍         | 73/1500 [00:02<00:41, 34.65it/s]  5%|▌         | 77/1500 [00:02<00:40, 34.73it/s]  5%|▌         | 81/1500 [00:02<00:40, 34.96it/s]  6%|▌         | 85/1500 [00:02<00:40, 34.90it/s]  6%|▌         | 89/1500 [00:02<00:40, 34.84it/s]  6%|▌         | 93/1500 [00:02<00:40, 34.98it/s]  6%|▋         | 97/1500 [00:03<00:40, 35.00it/s]  7%|▋         | 101/1500 [00:03<00:41, 33.59it/s]  7%|▋         | 105/1500 [00:03<00:41, 33.52it/s]  7%|▋         | 109/1500 [00:03<00:41, 33.83it/s]  8%|▊         | 113/1500 [00:03<00:40, 33.99it/s]  8%|▊         | 117/1500 [00:03<00:40, 34.11it/s]  8%|▊         | 121/1500 [00:03<00:40, 34.47it/s]  8%|▊         | 125/1500 [00:03<00:39, 34.48it/s]  9%|▊         | 129/1500 [00:04<00:39, 34.68it/s]  9%|▉         | 133/1500 [00:04<00:39, 34.83it/s]  9%|▉         | 137/1500 [00:04<00:39, 34.93it/s]  9%|▉         | 141/1500 [00:04<00:39, 34.47it/s] 10%|▉         | 145/1500 [00:04<00:39, 34.56it/s] 10%|▉         | 149/1500 [00:04<00:38, 34.67it/s] 10%|█         | 153/1500 [00:04<00:38, 34.75it/s] 10%|█         | 157/1500 [00:04<00:38, 34.80it/s] 11%|█         | 161/1500 [00:04<00:38, 34.87it/s]T2S Decoding EOS [190 -> 353]
+ 11%|█         | 162/1500 [00:05<00:41, 32.22it/s]
+############ Synthesize Audio ############
+Parallel Synthesis in Progress...
+1.708	0.385	5.030	324.351
+INFO:     127.0.0.1:33998 - "POST /tts HTTP/1.1" 200 OK
+INFO:     127.0.0.1:33998 - "GET /control HTTP/1.1" 400 Bad Request
+INFO:     127.0.0.1:50568 - "GET /control HTTP/1.1" 400 Bad Request
+False False False
+Set seed to 64586
+Parallel Inference Mode Enabled
+When parallel inference mode is enabled, SoVITS V3/4 models do not support bucket processing; bucket processing has been automatically disabled.
+Actual Input Reference Text: 就比如说on Sunday就是时间状语，at school就是地点状语，for the reason则是原因状语。
+############ Segment Text ############
+Actual Input Target Text:
+。好，现在我们来看一下这个语句。Sunday is the day when I can rest at home.
+Actual Input Target Text (after sentence segmentation):
+['。好，现在我们来看一下这个语句。Sunday is the day when I can rest at home.']
+############ Extract Text BERT Features ############
+  0%|          | 0/1 [00:00<?, ?it/s]100%|██████████| 1/1 [00:00<00:00,  4.62it/s]100%|██████████| 1/1 [00:00<00:00,  4.62it/s]
+############ 推理 ############
+Processed text from the frontend (per sentence): ['.好,现在我们来看一下这个语句.Sunday is the day when I can rest at home.']
+############ Predict Semantic Token ############
+  0%|          | 0/1500 [00:00<?, ?it/s]  0%|          | 1/1500 [00:00<07:14,  3.45it/s]  0%|          | 5/1500 [00:00<01:41, 14.69it/s]  1%|          | 9/1500 [00:00<01:10, 21.02it/s]  1%|          | 13/1500 [00:00<00:57, 25.84it/s]  1%|          | 17/1500 [00:00<00:50, 29.16it/s]  1%|▏         | 21/1500 [00:00<00:47, 31.43it/s]  2%|▏         | 25/1500 [00:00<00:44, 32.94it/s]  2%|▏         | 29/1500 [00:01<00:43, 34.10it/s]  2%|▏         | 33/1500 [00:01<00:42, 34.83it/s]  2%|▏         | 37/1500 [00:01<00:41, 35.27it/s]  3%|▎         | 41/1500 [00:01<00:41, 35.51it/s]  3%|▎         | 45/1500 [00:01<00:40, 35.68it/s]  3%|▎         | 49/1500 [00:01<00:41, 35.31it/s]  4%|▎         | 53/1500 [00:01<00:41, 35.27it/s]  4%|▍         | 57/1500 [00:01<00:40, 35.45it/s]  4%|▍         | 61/1500 [00:01<00:40, 35.53it/s]  4%|▍         | 65/1500 [00:02<00:40, 35.61it/s]  5%|▍         | 69/1500 [00:02<00:40, 35.65it/s]  5%|▍         | 73/1500 [00:02<00:40, 35.65it/s]  5%|▌         | 77/1500 [00:02<00:39, 35.64it/s]  5%|▌         | 81/1500 [00:02<00:39, 35.59it/s]  6%|▌         | 85/1500 [00:02<00:39, 35.50it/s]  6%|▌         | 89/1500 [00:02<00:39, 35.32it/s]  6%|▌         | 93/1500 [00:02<00:40, 35.00it/s]T2S Decoding EOS [156 -> 253]
+  6%|▋         | 96/1500 [00:02<00:43, 32.11it/s]
+############ Synthesize Audio ############
+Parallel Synthesis in Progress...
+1.463	0.217	2.991	181.808
+INFO:     127.0.0.1:50584 - "POST /tts HTTP/1.1" 200 OK
+INFO:     127.0.0.1:50584 - "GET /control HTTP/1.1" 400 Bad Request
+INFO:     127.0.0.1:41996 - "GET /control HTTP/1.1" 400 Bad Request
+False False False
+Set seed to 72505
+Parallel Inference Mode Enabled
+When parallel inference mode is enabled, SoVITS V3/4 models do not support bucket processing; bucket processing has been automatically disabled.
+Actual Input Reference Text: 而下面的这个限定词some就只是表示所有数量的一部分。
+############ Segment Text ############
+Actual Input Target Text:
+这就是将中文的形容词转变成定语从句的正确思路。
+Actual Input Target Text (after sentence segmentation):
+['这就是将中文的形容词转变成定语从句的正确思路。']
+############ Extract Text BERT Features ############
+  0%|          | 0/1 [00:00<?, ?it/s]100%|██████████| 1/1 [00:00<00:00,  3.74it/s]100%|██████████| 1/1 [00:00<00:00,  3.74it/s]
+############ 推理 ############
+Processed text from the frontend (per sentence): ['这就是将中文的形容词转变成定语从句的正确思路.']
+############ Predict Semantic Token ############
+  0%|          | 0/1500 [00:00<?, ?it/s]  0%|          | 1/1500 [00:00<05:17,  4.72it/s]  0%|          | 5/1500 [00:00<01:21, 18.39it/s]  1%|          | 9/1500 [00:00<00:58, 25.55it/s]  1%|          | 13/1500 [00:00<00:49, 29.78it/s]  1%|          | 17/1500 [00:00<00:45, 32.48it/s]  1%|▏         | 21/1500 [00:00<00:43, 34.31it/s]  2%|▏         | 25/1500 [00:00<00:41, 35.48it/s]  2%|▏         | 29/1500 [00:00<00:40, 36.31it/s]  2%|▏         | 33/1500 [00:01<00:40, 36.59it/s]  2%|▏         | 37/1500 [00:01<00:40, 36.38it/s]  3%|▎         | 41/1500 [00:01<00:39, 36.55it/s]  3%|▎         | 45/1500 [00:01<00:39, 36.66it/s]  3%|▎         | 49/1500 [00:01<00:39, 36.76it/s]  4%|▎         | 53/1500 [00:01<00:39, 36.77it/s]  4%|▍         | 57/1500 [00:01<00:39, 36.75it/s]  4%|▍         | 61/1500 [00:01<00:39, 36.86it/s]  4%|▍         | 65/1500 [00:01<00:38, 36.89it/s]  5%|▍         | 69/1500 [00:02<00:38, 36.83it/s]  5%|▍         | 73/1500 [00:02<00:38, 36.75it/s]  5%|▌         | 77/1500 [00:02<00:39, 36.23it/s]  5%|▌         | 81/1500 [00:02<00:39, 36.04it/s]  6%|▌         | 85/1500 [00:02<00:39, 36.04it/s]  6%|▌         | 89/1500 [00:02<00:39, 36.15it/s]  6%|▌         | 93/1500 [00:02<00:38, 36.26it/s]  6%|▋         | 97/1500 [00:02<00:38, 36.36it/s]T2S Decoding EOS [117 -> 217]
+  7%|▋         | 99/1500 [00:02<00:40, 34.18it/s]
+############ Synthesize Audio ############
+Parallel Synthesis in Progress...
+0.907	0.268	2.898	147.333
+INFO:     127.0.0.1:42012 - "POST /tts HTTP/1.1" 200 OK
+INFO:     127.0.0.1:42012 - "GET /control HTTP/1.1" 400 Bad Request
+INFO:     127.0.0.1:32916 - "GET /control HTTP/1.1" 400 Bad Request
+False False False
+Set seed to 80424
+Parallel Inference Mode Enabled
+When parallel inference mode is enabled, SoVITS V3/4 models do not support bucket processing; bucket processing has been automatically disabled.
+Actual Input Reference Text: 就比如说第一个句子，定语只是一个形容词handsome,如果把这个handsome转换成定语从句的话，那就是who is handsome。
+############ Segment Text ############
+Actual Input Target Text:
+再比如说我们平时提到的VR也属于抽象地点的代名词，说到VR我就想起一部很经典的电影，叫做头号玩家。
+Actual Input Target Text (after sentence segmentation):
+['再比如说我们平时提到的VR也属于抽象地点的代名词，说到VR我就想起一部很经典的电影，叫做头号玩家。']
+############ Extract Text BERT Features ############
+  0%|          | 0/1 [00:00<?, ?it/s]100%|██████████| 1/1 [00:00<00:00,  1.59it/s]100%|██████████| 1/1 [00:00<00:00,  1.59it/s]
+############ 推理 ############
+Processed text from the frontend (per sentence): ['再比如说我们平时提到的V R也属于抽象地点的代名词,说到V R我就想起一部很经典的电影,叫做头号玩家.']
+############ Predict Semantic Token ############
+  0%|          | 0/1500 [00:00<?, ?it/s]  0%|          | 1/1500 [00:00<11:12,  2.23it/s]  0%|          | 5/1500 [00:00<02:16, 10.97it/s]  1%|          | 9/1500 [00:00<01:23, 17.76it/s]  1%|          | 13/1500 [00:00<01:05, 22.81it/s]  1%|          | 17/1500 [00:00<00:55, 26.59it/s]  1%|▏         | 21/1500 [00:01<00:50, 29.30it/s]  2%|▏         | 25/1500 [00:01<00:47, 31.08it/s]  2%|▏         | 29/1500 [00:01<00:45, 32.35it/s]  2%|▏         | 33/1500 [00:01<00:44, 33.23it/s]  2%|▏         | 37/1500 [00:01<00:43, 34.00it/s]  3%|▎         | 41/1500 [00:01<00:42, 34.54it/s]  3%|▎         | 45/1500 [00:01<00:41, 34.88it/s]  3%|▎         | 49/1500 [00:01<00:41, 35.10it/s]  4%|▎         | 53/1500 [00:01<00:41, 35.28it/s]  4%|▍         | 57/1500 [00:02<00:40, 35.38it/s]  4%|▍         | 61/1500 [00:02<00:40, 35.44it/s]  4%|▍         | 65/1500 [00:02<00:41, 34.88it/s]  5%|▍         | 69/1500 [00:02<00:42, 33.75it/s]  5%|▍         | 73/1500 [00:02<00:41, 34.12it/s]  5%|▌         | 77/1500 [00:02<00:41, 34.42it/s]  5%|▌         | 81/1500 [00:02<00:40, 34.71it/s]  6%|▌         | 85/1500 [00:02<00:40, 34.73it/s]  6%|▌         | 89/1500 [00:02<00:40, 34.68it/s]  6%|▌         | 93/1500 [00:03<00:40, 34.43it/s]  6%|▋         | 97/1500 [00:03<00:40, 34.59it/s]  7%|▋         | 101/1500 [00:03<00:40, 34.78it/s]  7%|▋         | 105/1500 [00:03<00:40, 34.81it/s]  7%|▋         | 109/1500 [00:03<00:40, 34.75it/s]  8%|▊         | 113/1500 [00:03<00:39, 34.85it/s]  8%|▊         | 117/1500 [00:03<00:39, 35.02it/s]  8%|▊         | 121/1500 [00:03<00:39, 35.02it/s]  8%|▊         | 125/1500 [00:03<00:39, 35.12it/s]  9%|▊         | 129/1500 [00:04<00:38, 35.17it/s]  9%|▉         | 133/1500 [00:04<00:38, 35.20it/s]  9%|▉         | 137/1500 [00:04<00:38, 35.16it/s]  9%|▉         | 141/1500 [00:04<00:38, 35.16it/s] 10%|▉         | 145/1500 [00:04<00:38, 35.18it/s] 10%|▉         | 149/1500 [00:04<00:38, 34.85it/s] 10%|█         | 153/1500 [00:04<00:38, 34.77it/s] 10%|█         | 157/1500 [00:04<00:38, 34.46it/s] 11%|█         | 161/1500 [00:05<00:38, 34.64it/s] 11%|█         | 165/1500 [00:05<00:38, 34.74it/s] 11%|█▏        | 169/1500 [00:05<00:38, 34.82it/s] 12%|█▏        | 173/1500 [00:05<00:38, 34.85it/s] 12%|█▏        | 177/1500 [00:05<00:37, 34.88it/s] 12%|█▏        | 181/1500 [00:05<00:37, 34.90it/s] 12%|█▏        | 185/1500 [00:05<00:37, 34.88it/s] 13%|█▎        | 189/1500 [00:05<00:38, 34.22it/s] 13%|█▎        | 193/1500 [00:05<00:39, 33.18it/s] 13%|█▎        | 197/1500 [00:06<00:38, 33.66it/s] 13%|█▎        | 201/1500 [00:06<00:38, 33.96it/s] 14%|█▎        | 205/1500 [00:06<00:37, 34.17it/s] 14%|█▍        | 209/1500 [00:06<00:37, 34.30it/s] 14%|█▍        | 213/1500 [00:06<00:37, 34.41it/s]T2S Decoding EOS [219 -> 434]
+ 14%|█▍        | 214/1500 [00:06<00:39, 32.49it/s]
+############ Synthesize Audio ############
+Parallel Synthesis in Progress...
+1.649	0.629	6.590	366.904
+INFO:     127.0.0.1:32930 - "POST /tts HTTP/1.1" 200 OK
+INFO:     127.0.0.1:32930 - "GET /control HTTP/1.1" 400 Bad Request
+INFO:     127.0.0.1:35398 - "GET /control HTTP/1.1" 400 Bad Request
+False False False
+Set seed to 88343
+Parallel Inference Mode Enabled
+When parallel inference mode is enabled, SoVITS V3/4 models do not support bucket processing; bucket processing has been automatically disabled.
+Actual Input Reference Text: 就比如说第一个句子，定语只是一个形容词handsome,如果把这个handsome转换成定语从句的话，那就是who is handsome。
+############ Segment Text ############
+Actual Input Target Text:
+那通过把关系代词that还原为它所代替的对象之后，我们就可以得到定语从句的原型，那就是I'm reading the book。
+Actual Input Target Text (after sentence segmentation):
+["那通过把关系代词that还原为它所代替的对象之后，我们就可以得到定语从句的原型，那就是I'm reading the book。"]
+############ Extract Text BERT Features ############
+  0%|          | 0/1 [00:00<?, ?it/s]100%|██████████| 1/1 [00:00<00:00,  2.01it/s]100%|██████████| 1/1 [00:00<00:00,  2.01it/s]
+############ 推理 ############
+Processed text from the frontend (per sentence): ["那通过把关系代词that还原为它所代替的对象之后,我们就可以得到定语从句的原型,那就是I'm reading the book."]
+############ Predict Semantic Token ############
+  0%|          | 0/1500 [00:00<?, ?it/s]  0%|          | 1/1500 [00:00<11:03,  2.26it/s]  0%|          | 5/1500 [00:00<02:14, 11.14it/s]  1%|          | 9/1500 [00:00<01:23, 17.83it/s]  1%|          | 13/1500 [00:00<01:05, 22.75it/s]  1%|          | 17/1500 [00:00<00:55, 26.50it/s]  1%|▏         | 21/1500 [00:01<00:50, 29.18it/s]  2%|▏         | 25/1500 [00:01<00:48, 30.60it/s]  2%|▏         | 29/1500 [00:01<00:45, 32.06it/s]  2%|▏         | 33/1500 [00:01<00:44, 33.23it/s]  2%|▏         | 37/1500 [00:01<00:42, 34.03it/s]  3%|▎         | 41/1500 [00:01<00:42, 34.59it/s]  3%|▎         | 45/1500 [00:01<00:41, 34.98it/s]  3%|▎         | 49/1500 [00:01<00:41, 35.21it/s]  4%|▎         | 53/1500 [00:01<00:40, 35.30it/s]  4%|▍         | 57/1500 [00:02<00:40, 35.32it/s]  4%|▍         | 61/1500 [00:02<00:40, 35.36it/s]  4%|▍         | 65/1500 [00:02<00:40, 35.23it/s]  5%|▍         | 69/1500 [00:02<00:42, 33.94it/s]  5%|▍         | 73/1500 [00:02<00:42, 33.79it/s]  5%|▌         | 77/1500 [00:02<00:41, 34.25it/s]  5%|▌         | 81/1500 [00:02<00:41, 34.58it/s]  6%|▌         | 85/1500 [00:02<00:40, 34.75it/s]  6%|▌         | 89/1500 [00:02<00:40, 34.85it/s]  6%|▌         | 93/1500 [00:03<00:40, 35.00it/s]  6%|▋         | 97/1500 [00:03<00:39, 35.10it/s]  7%|▋         | 101/1500 [00:03<00:39, 35.09it/s]  7%|▋         | 105/1500 [00:03<00:39, 35.08it/s]  7%|▋         | 109/1500 [00:03<00:40, 34.13it/s]  8%|▊         | 113/1500 [00:03<00:41, 33.69it/s]  8%|▊         | 117/1500 [00:03<00:40, 34.14it/s]  8%|▊         | 121/1500 [00:03<00:40, 34.42it/s]  8%|▊         | 125/1500 [00:03<00:39, 34.54it/s]  9%|▊         | 129/1500 [00:04<00:39, 34.69it/s]  9%|▉         | 133/1500 [00:04<00:39, 34.84it/s]  9%|▉         | 137/1500 [00:04<00:39, 34.94it/s]  9%|▉         | 141/1500 [00:04<00:38, 34.96it/s] 10%|▉         | 145/1500 [00:04<00:38, 35.01it/s] 10%|▉         | 149/1500 [00:04<00:38, 34.73it/s] 10%|█         | 153/1500 [00:04<00:40, 33.64it/s] 10%|█         | 157/1500 [00:04<00:39, 33.99it/s] 11%|█         | 161/1500 [00:05<00:39, 34.27it/s] 11%|█         | 165/1500 [00:05<00:38, 34.40it/s] 11%|█▏        | 169/1500 [00:05<00:38, 34.52it/s] 12%|█▏        | 173/1500 [00:05<00:38, 34.59it/s] 12%|█▏        | 177/1500 [00:05<00:38, 34.63it/s] 12%|█▏        | 181/1500 [00:05<00:38, 34.67it/s] 12%|█▏        | 185/1500 [00:05<00:37, 34.66it/s] 13%|█▎        | 189/1500 [00:05<00:38, 34.31it/s] 13%|█▎        | 193/1500 [00:05<00:39, 33.25it/s]T2S Decoding EOS [219 -> 414]
+ 13%|█▎        | 194/1500 [00:06<00:40, 32.15it/s]
+############ Synthesize Audio ############
+Parallel Synthesis in Progress...
+0.000	0.497	6.037	353.752
+INFO:     127.0.0.1:35404 - "POST /tts HTTP/1.1" 200 OK
+INFO:     127.0.0.1:35404 - "GET /control HTTP/1.1" 400 Bad Request
+INFO:     127.0.0.1:60620 - "GET /control HTTP/1.1" 400 Bad Request
+False False False
+Set seed to 96262
+Parallel Inference Mode Enabled
+When parallel inference mode is enabled, SoVITS V3/4 models do not support bucket processing; bucket processing has been automatically disabled.
+Actual Input Reference Text: 就比如说第一个句子，定语只是一个形容词handsome,如果把这个handsome转换成定语从句的话，那就是who is handsome。
+############ Segment Text ############
+Actual Input Target Text:
+假如说我还想再买一个东西，是电脑，那我们就可以说，what I want to buy is a computer,因为这个computer它符合一个条件，是我想买的东西。
+Actual Input Target Text (after sentence segmentation):
+['假如说我还想再买一个东西，是电脑，那我们就可以说，what I want to buy is a computer,因为这个computer它符合一个条件，是我想买的东西。']
+############ Extract Text BERT Features ############
+  0%|          | 0/1 [00:00<?, ?it/s]100%|██████████| 1/1 [00:00<00:00,  1.62it/s]100%|██████████| 1/1 [00:00<00:00,  1.62it/s]
+############ 推理 ############
+Processed text from the frontend (per sentence): ['假如说我还想再买一个东西,是电脑,那我们就可以说,what I want to buy is a computer,因为这个computer它符合一个条件,是我想买的东西.']
+############ Predict Semantic Token ############
+  0%|          | 0/1500 [00:00<?, ?it/s]  0%|          | 1/1500 [00:00<12:05,  2.07it/s]  0%|          | 5/1500 [00:00<02:24, 10.36it/s]  1%|          | 9/1500 [00:00<01:27, 16.98it/s]  1%|          | 13/1500 [00:00<01:07, 22.07it/s]  1%|          | 17/1500 [00:00<00:57, 25.89it/s]  1%|▏         | 21/1500 [00:01<00:51, 28.69it/s]  2%|▏         | 25/1500 [00:01<00:48, 30.62it/s]  2%|▏         | 29/1500 [00:01<00:46, 31.88it/s]  2%|▏         | 33/1500 [00:01<00:44, 32.87it/s]  2%|▏         | 37/1500 [00:01<00:43, 33.64it/s]  3%|▎         | 41/1500 [00:01<00:42, 34.05it/s]  3%|▎         | 45/1500 [00:01<00:42, 34.40it/s]  3%|▎         | 49/1500 [00:01<00:41, 34.67it/s]  4%|▎         | 53/1500 [00:01<00:41, 34.86it/s]  4%|▍         | 57/1500 [00:02<00:41, 34.98it/s]  4%|▍         | 61/1500 [00:02<00:41, 35.02it/s]  4%|▍         | 65/1500 [00:02<00:41, 34.99it/s]  5%|▍         | 69/1500 [00:02<00:41, 34.86it/s]  5%|▍         | 73/1500 [00:02<00:41, 34.73it/s]  5%|▌         | 77/1500 [00:02<00:40, 34.82it/s]  5%|▌         | 81/1500 [00:02<00:40, 34.84it/s]  6%|▌         | 85/1500 [00:02<00:40, 35.04it/s]  6%|▌         | 89/1500 [00:02<00:40, 35.15it/s]  6%|▌         | 93/1500 [00:03<00:39, 35.20it/s]  6%|▋         | 97/1500 [00:03<00:39, 35.21it/s]  7%|▋         | 101/1500 [00:03<00:39, 35.24it/s]  7%|▋         | 105/1500 [00:03<00:39, 35.26it/s]  7%|▋         | 109/1500 [00:03<00:39, 35.01it/s]  8%|▊         | 113/1500 [00:03<00:39, 34.84it/s]  8%|▊         | 117/1500 [00:03<00:39, 34.89it/s]  8%|▊         | 121/1500 [00:03<00:39, 34.98it/s]  8%|▊         | 125/1500 [00:04<00:39, 35.02it/s]  9%|▊         | 129/1500 [00:04<00:39, 35.10it/s]  9%|▉         | 133/1500 [00:04<00:38, 35.12it/s]  9%|▉         | 137/1500 [00:04<00:38, 35.11it/s]  9%|▉         | 141/1500 [00:04<00:38, 35.11it/s] 10%|▉         | 145/1500 [00:04<00:38, 35.02it/s] 10%|▉         | 149/1500 [00:04<00:38, 35.01it/s] 10%|█         | 153/1500 [00:04<00:38, 34.68it/s] 10%|█         | 157/1500 [00:04<00:38, 34.59it/s] 11%|█         | 161/1500 [00:05<00:38, 34.63it/s] 11%|█         | 165/1500 [00:05<00:38, 34.70it/s] 11%|█▏        | 169/1500 [00:05<00:38, 34.72it/s] 12%|█▏        | 173/1500 [00:05<00:38, 34.71it/s] 12%|█▏        | 177/1500 [00:05<00:38, 34.67it/s] 12%|█▏        | 181/1500 [00:05<00:38, 34.60it/s] 12%|█▏        | 185/1500 [00:05<00:38, 34.57it/s] 13%|█▎        | 189/1500 [00:05<00:37, 34.52it/s] 13%|█▎        | 193/1500 [00:05<00:38, 34.26it/s] 13%|█▎        | 197/1500 [00:06<00:38, 34.09it/s] 13%|█▎        | 201/1500 [00:06<00:38, 34.18it/s] 14%|█▎        | 205/1500 [00:06<00:37, 34.21it/s] 14%|█▍        | 209/1500 [00:06<00:37, 34.25it/s] 14%|█▍        | 213/1500 [00:06<00:37, 34.21it/s] 14%|█▍        | 217/1500 [00:06<00:37, 34.25it/s] 15%|█▍        | 221/1500 [00:06<00:37, 34.23it/s] 15%|█▌        | 225/1500 [00:06<00:37, 34.21it/s] 15%|█▌        | 229/1500 [00:07<00:37, 34.15it/s] 16%|█▌        | 233/1500 [00:07<00:37, 33.59it/s]T2S Decoding EOS [219 -> 454]
+ 16%|█▌        | 234/1500 [00:07<00:39, 32.43it/s]
+############ Synthesize Audio ############
+Parallel Synthesis in Progress...
+0.000	0.617	7.218	406.015
+INFO:     127.0.0.1:60624 - "POST /tts HTTP/1.1" 200 OK
+INFO:     127.0.0.1:60624 - "GET /control HTTP/1.1" 400 Bad Request
+INFO:     127.0.0.1:60496 - "GET /control HTTP/1.1" 400 Bad Request
+False False False
+Set seed to 104181
+Parallel Inference Mode Enabled
+When parallel inference mode is enabled, SoVITS V3/4 models do not support bucket processing; bucket processing has been automatically disabled.
+Actual Input Reference Text: 那为什么是条件性省略呢？因为which也可以和介词一起提前到定语从句的句首。
+############ Segment Text ############
+Actual Input Target Text:
+去掉白勺的之后，那就只剩下正在说话，我们会发现这是一个正在进行的动作。
+Actual Input Target Text (after sentence segmentation):
+['去掉白勺的之后，那就只剩下正在说话，我们会发现这是一个正在进行的动作。']
+############ Extract Text BERT Features ############
+  0%|          | 0/1 [00:00<?, ?it/s]100%|██████████| 1/1 [00:00<00:00,  3.05it/s]100%|██████████| 1/1 [00:00<00:00,  3.05it/s]
+############ 推理 ############
+Processed text from the frontend (per sentence): ['去掉白勺的之后,那就只剩下正在说话,我们会发现这是一个正在进行的动作.']
+############ Predict Semantic Token ############
+  0%|          | 0/1500 [00:00<?, ?it/s]  0%|          | 1/1500 [00:00<07:43,  3.23it/s]  0%|          | 5/1500 [00:00<01:44, 14.37it/s]  1%|          | 9/1500 [00:00<01:09, 21.42it/s]  1%|          | 13/1500 [00:00<00:57, 25.92it/s]  1%|          | 17/1500 [00:00<00:50, 29.18it/s]  1%|▏         | 21/1500 [00:00<00:47, 31.45it/s]  2%|▏         | 25/1500 [00:00<00:44, 32.86it/s]  2%|▏         | 29/1500 [00:01<00:43, 34.01it/s]  2%|▏         | 33/1500 [00:01<00:42, 34.58it/s]  2%|▏         | 37/1500 [00:01<00:41, 34.99it/s]  3%|▎         | 41/1500 [00:01<00:41, 35.24it/s]  3%|▎         | 45/1500 [00:01<00:41, 35.44it/s]  3%|▎         | 49/1500 [00:01<00:40, 35.57it/s]  4%|▎         | 53/1500 [00:01<00:40, 35.74it/s]  4%|▍         | 57/1500 [00:01<00:40, 35.68it/s]  4%|▍         | 61/1500 [00:01<00:40, 35.84it/s]  4%|▍         | 65/1500 [00:02<00:39, 35.97it/s]  5%|▍         | 69/1500 [00:02<00:39, 36.08it/s]  5%|▍         | 73/1500 [00:02<00:39, 36.12it/s]  5%|▌         | 77/1500 [00:02<00:39, 36.15it/s]  5%|▌         | 81/1500 [00:02<00:39, 36.08it/s]  6%|▌         | 85/1500 [00:02<00:39, 36.13it/s]  6%|▌         | 89/1500 [00:02<00:39, 36.05it/s]  6%|▌         | 93/1500 [00:02<00:39, 35.85it/s]  6%|▋         | 97/1500 [00:02<00:39, 35.78it/s]  7%|▋         | 101/1500 [00:03<00:39, 35.66it/s]T2S Decoding EOS [163 -> 265]
+  7%|▋         | 101/1500 [00:03<00:43, 32.42it/s]
+############ Synthesize Audio ############
+Parallel Synthesis in Progress...
+1.173	0.328	3.118	167.146
+INFO:     127.0.0.1:60510 - "POST /tts HTTP/1.1" 200 OK
+INFO:     127.0.0.1:60510 - "GET /control HTTP/1.1" 400 Bad Request
+INFO:     127.0.0.1:47806 - "GET /control HTTP/1.1" 400 Bad Request
+False False False
+Set seed to 112100
+Parallel Inference Mode Enabled
+When parallel inference mode is enabled, SoVITS V3/4 models do not support bucket processing; bucket processing has been automatically disabled.
+Actual Input Reference Text: 就比如说第一个句子，定语只是一个形容词handsome,如果把这个handsome转换成定语从句的话，那就是who is handsome。
+############ Segment Text ############
+Actual Input Target Text:
+AND在句子中是不做任何句子成分的，它只起到一个连接的作用。
+Actual Input Target Text (after sentence segmentation):
+['AND在句子中是不做任何句子成分的，它只起到一个连接的作用。']
+############ Extract Text BERT Features ############
+  0%|          | 0/1 [00:00<?, ?it/s]100%|██████████| 1/1 [00:00<00:00,  3.82it/s]100%|██████████| 1/1 [00:00<00:00,  3.81it/s]
+############ 推理 ############
+Processed text from the frontend (per sentence): ['A N D在句子中是不做任何句子成分的,它只起到一个连接的作用.']
+############ Predict Semantic Token ############
+  0%|          | 0/1500 [00:00<?, ?it/s]  0%|          | 1/1500 [00:00<09:48,  2.55it/s]  0%|          | 5/1500 [00:00<02:02, 12.21it/s]  1%|          | 9/1500 [00:00<01:20, 18.64it/s]  1%|          | 13/1500 [00:00<01:03, 23.30it/s]  1%|          | 17/1500 [00:00<00:54, 27.05it/s]  1%|▏         | 21/1500 [00:00<00:49, 29.73it/s]  2%|▏         | 25/1500 [00:01<00:46, 31.63it/s]  2%|▏         | 29/1500 [00:01<00:44, 33.00it/s]  2%|▏         | 33/1500 [00:01<00:43, 33.96it/s]  2%|▏         | 37/1500 [00:01<00:42, 34.64it/s]  3%|▎         | 41/1500 [00:01<00:41, 35.07it/s]  3%|▎         | 45/1500 [00:01<00:41, 35.39it/s]  3%|▎         | 49/1500 [00:01<00:40, 35.48it/s]  4%|▎         | 53/1500 [00:01<00:40, 35.38it/s]  4%|▍         | 57/1500 [00:01<00:40, 35.50it/s]  4%|▍         | 61/1500 [00:02<00:40, 35.63it/s]  4%|▍         | 65/1500 [00:02<00:40, 35.70it/s]  5%|▍         | 69/1500 [00:02<00:40, 35.77it/s]  5%|▍         | 73/1500 [00:02<00:39, 35.81it/s]  5%|▌         | 77/1500 [00:02<00:39, 35.80it/s]  5%|▌         | 81/1500 [00:02<00:39, 35.83it/s]  6%|▌         | 85/1500 [00:02<00:39, 35.84it/s]  6%|▌         | 89/1500 [00:02<00:39, 35.78it/s]  6%|▌         | 93/1500 [00:02<00:39, 35.40it/s]  6%|▋         | 97/1500 [00:03<00:39, 35.21it/s]  7%|▋         | 101/1500 [00:03<00:39, 35.29it/s]  7%|▋         | 105/1500 [00:03<00:39, 35.30it/s]  7%|▋         | 109/1500 [00:03<00:39, 35.29it/s]  8%|▊         | 113/1500 [00:03<00:39, 35.32it/s]T2S Decoding EOS [219 -> 336]
+  8%|▊         | 116/1500 [00:03<00:43, 31.77it/s]
+############ Synthesize Audio ############
+Parallel Synthesis in Progress...
+1.731	0.263	3.653	203.588
+INFO:     127.0.0.1:47812 - "POST /tts HTTP/1.1" 200 OK
+INFO:     127.0.0.1:47812 - "GET /control HTTP/1.1" 400 Bad Request
+INFO:     127.0.0.1:33640 - "GET /control HTTP/1.1" 400 Bad Request
+False False False
+Set seed to 120019
+Parallel Inference Mode Enabled
+When parallel inference mode is enabled, SoVITS V3/4 models do not support bucket processing; bucket processing has been automatically disabled.
+Actual Input Reference Text: 就比如说第一个句子，定语只是一个形容词handsome,如果把这个handsome转换成定语从句的话，那就是who is handsome。
+############ Segment Text ############
+Actual Input Target Text:
+我们把long and boring这个整体称作为并列表语。and还有一个作用，就是连接两个主语，或者是更多数量的主语。
+Actual Input Target Text (after sentence segmentation):
+['我们把long and boring这个整体称作为并列表语。and还有一个作用，就是连接两个主语，或者是更多数量的主语。']
+############ Extract Text BERT Features ############
+  0%|          | 0/1 [00:00<?, ?it/s]100%|██████████| 1/1 [00:00<00:00,  1.58it/s]100%|██████████| 1/1 [00:00<00:00,  1.57it/s]
+############ 推理 ############
+Processed text from the frontend (per sentence): ['我们把long and boring这个整体称作为并列表语.and还有一个作用,就是连接两个主语,或者是更多数量的主语.']
+############ Predict Semantic Token ############
+  0%|          | 0/1500 [00:00<?, ?it/s]  0%|          | 1/1500 [00:00<11:21,  2.20it/s]  0%|          | 5/1500 [00:00<02:18, 10.83it/s]  1%|          | 9/1500 [00:00<01:25, 17.48it/s]  1%|          | 13/1500 [00:00<01:05, 22.60it/s]  1%|          | 17/1500 [00:00<00:56, 26.33it/s]  1%|▏         | 21/1500 [00:01<00:50, 29.04it/s]  2%|▏         | 25/1500 [00:01<00:47, 30.77it/s]  2%|▏         | 29/1500 [00:01<00:45, 32.02it/s]  2%|▏         | 33/1500 [00:01<00:44, 33.12it/s]  2%|▏         | 37/1500 [00:01<00:43, 33.94it/s]  3%|▎         | 41/1500 [00:01<00:42, 34.41it/s]  3%|▎         | 45/1500 [00:01<00:41, 34.76it/s]  3%|▎         | 49/1500 [00:01<00:41, 35.01it/s]  4%|▎         | 53/1500 [00:01<00:41, 35.16it/s]  4%|▍         | 57/1500 [00:02<00:40, 35.23it/s]  4%|▍         | 61/1500 [00:02<00:40, 35.27it/s]  4%|▍         | 65/1500 [00:02<00:40, 35.17it/s]  5%|▍         | 69/1500 [00:02<00:41, 34.54it/s]  5%|▍         | 73/1500 [00:02<00:41, 34.16it/s]  5%|▌         | 77/1500 [00:02<00:41, 34.46it/s]  5%|▌         | 81/1500 [00:02<00:40, 34.69it/s]  6%|▌         | 85/1500 [00:02<00:40, 34.86it/s]  6%|▌         | 89/1500 [00:02<00:40, 34.95it/s]  6%|▌         | 93/1500 [00:03<00:40, 34.98it/s]  6%|▋         | 97/1500 [00:03<00:40, 34.97it/s]  7%|▋         | 101/1500 [00:03<00:39, 35.02it/s]  7%|▋         | 105/1500 [00:03<00:39, 35.08it/s]  7%|▋         | 109/1500 [00:03<00:39, 34.95it/s]  8%|▊         | 113/1500 [00:03<00:39, 34.85it/s]  8%|▊         | 117/1500 [00:03<00:39, 34.96it/s]  8%|▊         | 121/1500 [00:03<00:39, 35.00it/s]  8%|▊         | 125/1500 [00:03<00:39, 35.05it/s]  9%|▊         | 129/1500 [00:04<00:39, 35.14it/s]  9%|▉         | 133/1500 [00:04<00:38, 35.16it/s]  9%|▉         | 137/1500 [00:04<00:38, 35.24it/s]  9%|▉         | 141/1500 [00:04<00:38, 35.24it/s] 10%|▉         | 145/1500 [00:04<00:38, 35.20it/s] 10%|▉         | 149/1500 [00:04<00:38, 34.88it/s] 10%|█         | 153/1500 [00:04<00:39, 33.71it/s] 10%|█         | 157/1500 [00:04<00:39, 33.79it/s] 11%|█         | 161/1500 [00:05<00:39, 34.14it/s] 11%|█         | 165/1500 [00:05<00:38, 34.41it/s] 11%|█▏        | 169/1500 [00:05<00:38, 34.61it/s] 12%|█▏        | 173/1500 [00:05<00:38, 34.73it/s] 12%|█▏        | 177/1500 [00:05<00:38, 34.78it/s] 12%|█▏        | 181/1500 [00:05<00:38, 34.61it/s] 12%|█▏        | 185/1500 [00:05<00:37, 34.67it/s] 13%|█▎        | 189/1500 [00:05<00:37, 34.72it/s] 13%|█▎        | 193/1500 [00:05<00:38, 33.57it/s]T2S Decoding EOS [219 -> 415]
+ 13%|█▎        | 195/1500 [00:06<00:40, 32.24it/s]
+############ Synthesize Audio ############
+Parallel Synthesis in Progress...
+0.000	0.635	6.052	353.605
+INFO:     127.0.0.1:33654 - "POST /tts HTTP/1.1" 200 OK
+INFO:     127.0.0.1:33654 - "GET /control HTTP/1.1" 400 Bad Request
+INFO:     127.0.0.1:50390 - "GET /control HTTP/1.1" 400 Bad Request
+False False False
+Set seed to 127938
+Parallel Inference Mode Enabled
+When parallel inference mode is enabled, SoVITS V3/4 models do not support bucket processing; bucket processing has been automatically disabled.
+Actual Input Reference Text: 就比如说第一个句子，定语只是一个形容词handsome,如果把这个handsome转换成定语从句的话，那就是who is handsome。
+############ Segment Text ############
+Actual Input Target Text:
+。刚开始，我先唱白脸，后面我就开始唱黑脸。比如说下面这个句子，Tony is smart, but he's lazy。Tony很聪明，但他很懒。
+Actual Input Target Text (after sentence segmentation):
+["。刚开始，我先唱白脸，后面我就开始唱黑脸。比如说下面这个句子，Tony is smart, but he's lazy。Tony很聪明，但他很懒。"]
+############ Extract Text BERT Features ############
+  0%|          | 0/1 [00:00<?, ?it/s]100%|██████████| 1/1 [00:00<00:00,  1.88it/s]100%|██████████| 1/1 [00:00<00:00,  1.88it/s]
+############ 推理 ############
+Processed text from the frontend (per sentence): [".刚开始,我先唱白脸,后面我就开始唱黑脸.比如说下面这个句子,Tony is smart, but he's lazy. Tony很聪明,但他很懒."]
+############ Predict Semantic Token ############
+  0%|          | 0/1500 [00:00<?, ?it/s]  0%|          | 1/1500 [00:00<11:13,  2.23it/s]  0%|          | 5/1500 [00:00<02:15, 11.02it/s]  1%|          | 9/1500 [00:00<01:23, 17.81it/s]  1%|          | 13/1500 [00:00<01:04, 22.92it/s]  1%|          | 17/1500 [00:00<00:55, 26.61it/s]  1%|▏         | 21/1500 [00:01<00:50, 29.11it/s]  2%|▏         | 25/1500 [00:01<00:47, 30.85it/s]  2%|▏         | 29/1500 [00:01<00:45, 32.30it/s]  2%|▏         | 33/1500 [00:01<00:44, 33.31it/s]  2%|▏         | 37/1500 [00:01<00:43, 34.02it/s]  3%|▎         | 41/1500 [00:01<00:42, 34.52it/s]  3%|▎         | 45/1500 [00:01<00:41, 34.85it/s]  3%|▎         | 49/1500 [00:01<00:41, 35.06it/s]  4%|▎         | 53/1500 [00:01<00:41, 35.15it/s]  4%|▍         | 57/1500 [00:02<00:40, 35.23it/s]  4%|▍         | 61/1500 [00:02<00:40, 35.24it/s]  4%|▍         | 65/1500 [00:02<00:40, 35.05it/s]  5%|▍         | 69/1500 [00:02<00:40, 35.05it/s]  5%|▍         | 73/1500 [00:02<00:40, 35.14it/s]  5%|▌         | 77/1500 [00:02<00:40, 35.15it/s]  5%|▌         | 81/1500 [00:02<00:40, 35.14it/s]  6%|▌         | 85/1500 [00:02<00:40, 35.14it/s]  6%|▌         | 89/1500 [00:02<00:40, 35.14it/s]  6%|▌         | 93/1500 [00:03<00:40, 35.12it/s]  6%|▋         | 97/1500 [00:03<00:39, 35.10it/s]  7%|▋         | 101/1500 [00:03<00:39, 35.15it/s]  7%|▋         | 105/1500 [00:03<00:39, 35.02it/s]  7%|▋         | 109/1500 [00:03<00:39, 34.93it/s]  8%|▊         | 113/1500 [00:03<00:39, 35.27it/s]  8%|▊         | 117/1500 [00:03<00:38, 35.51it/s]  8%|▊         | 121/1500 [00:03<00:38, 35.52it/s]  8%|▊         | 125/1500 [00:03<00:38, 35.42it/s]  9%|▊         | 129/1500 [00:04<00:38, 35.33it/s]  9%|▉         | 133/1500 [00:04<00:38, 35.28it/s]  9%|▉         | 137/1500 [00:04<00:38, 35.24it/s]  9%|▉         | 141/1500 [00:04<00:38, 35.12it/s] 10%|▉         | 145/1500 [00:04<00:39, 34.65it/s] 10%|▉         | 149/1500 [00:04<00:40, 33.61it/s] 10%|█         | 153/1500 [00:04<00:39, 33.81it/s] 10%|█         | 157/1500 [00:04<00:39, 34.08it/s] 11%|█         | 161/1500 [00:05<00:38, 34.35it/s] 11%|█         | 165/1500 [00:05<00:38, 34.55it/s] 11%|█▏        | 169/1500 [00:05<00:38, 34.67it/s] 12%|█▏        | 173/1500 [00:05<00:38, 34.72it/s] 12%|█▏        | 177/1500 [00:05<00:38, 34.73it/s] 12%|█▏        | 181/1500 [00:05<00:37, 34.78it/s] 12%|█▏        | 185/1500 [00:05<00:37, 34.71it/s] 13%|█▎        | 189/1500 [00:05<00:38, 34.50it/s] 13%|█▎        | 193/1500 [00:05<00:37, 34.42it/s] 13%|█▎        | 197/1500 [00:06<00:37, 34.47it/s] 13%|█▎        | 201/1500 [00:06<00:37, 34.53it/s]T2S Decoding EOS [219 -> 422]
+ 13%|█▎        | 202/1500 [00:06<00:39, 32.51it/s]
+############ Synthesize Audio ############
+Parallel Synthesis in Progress...
+0.000	0.531	6.217	365.002
+INFO:     127.0.0.1:50394 - "POST /tts HTTP/1.1" 200 OK
+INFO:     127.0.0.1:50394 - "GET /control HTTP/1.1" 400 Bad Request
+INFO:     127.0.0.1:58382 - "GET /control HTTP/1.1" 400 Bad Request
+False False False
+Set seed to 135857
+Parallel Inference Mode Enabled
+When parallel inference mode is enabled, SoVITS V3/4 models do not support bucket processing; bucket processing has been automatically disabled.
+Actual Input Reference Text: 那为什么是条件性省略呢？因为which也可以和介词一起提前到定语从句的句首。
+############ Segment Text ############
+Actual Input Target Text:
+这两个关系代词的主要区别在于，它们在从句中能够做的句子成分不一样。
+Actual Input Target Text (after sentence segmentation):
+['这两个关系代词的主要区别在于，它们在从句中能够做的句子成分不一样。']
+############ Extract Text BERT Features ############
+  0%|          | 0/1 [00:00<?, ?it/s]100%|██████████| 1/1 [00:00<00:00,  2.55it/s]100%|██████████| 1/1 [00:00<00:00,  2.55it/s]
+############ 推理 ############
+Processed text from the frontend (per sentence): ['这两个关系代词的主要区别在于,它们在从句中能够做的句子成分不一样.']
+############ Predict Semantic Token ############
+  0%|          | 0/1500 [00:00<?, ?it/s]  0%|          | 1/1500 [00:00<07:37,  3.28it/s]  0%|          | 5/1500 [00:00<01:42, 14.59it/s]  1%|          | 9/1500 [00:00<01:08, 21.75it/s]  1%|          | 13/1500 [00:00<00:56, 26.45it/s]  1%|          | 17/1500 [00:00<00:50, 29.54it/s]  1%|▏         | 21/1500 [00:00<00:46, 31.54it/s]  2%|▏         | 25/1500 [00:00<00:45, 32.69it/s]  2%|▏         | 29/1500 [00:01<00:43, 33.45it/s]  2%|▏         | 33/1500 [00:01<00:42, 34.23it/s]  2%|▏         | 37/1500 [00:01<00:42, 34.74it/s]  3%|▎         | 41/1500 [00:01<00:41, 35.04it/s]  3%|▎         | 45/1500 [00:01<00:41, 35.30it/s]  3%|▎         | 49/1500 [00:01<00:40, 35.46it/s]  4%|▎         | 53/1500 [00:01<00:40, 35.52it/s]  4%|▍         | 57/1500 [00:01<00:40, 35.67it/s]  4%|▍         | 61/1500 [00:01<00:40, 35.91it/s]  4%|▍         | 65/1500 [00:02<00:39, 35.92it/s]  5%|▍         | 69/1500 [00:02<00:39, 35.87it/s]  5%|▍         | 73/1500 [00:02<00:39, 36.00it/s]  5%|▌         | 77/1500 [00:02<00:39, 36.12it/s]  5%|▌         | 81/1500 [00:02<00:39, 36.14it/s]  6%|▌         | 85/1500 [00:02<00:39, 36.18it/s]  6%|▌         | 89/1500 [00:02<00:39, 36.15it/s]  6%|▌         | 93/1500 [00:02<00:38, 36.16it/s]  6%|▋         | 97/1500 [00:02<00:38, 36.16it/s]  7%|▋         | 101/1500 [00:03<00:38, 36.11it/s]  7%|▋         | 105/1500 [00:03<00:38, 36.14it/s]  7%|▋         | 109/1500 [00:03<00:39, 35.26it/s]  8%|▊         | 113/1500 [00:03<00:40, 34.42it/s]  8%|▊         | 117/1500 [00:03<00:39, 34.93it/s]  8%|▊         | 121/1500 [00:03<00:39, 35.23it/s]  8%|▊         | 125/1500 [00:03<00:38, 35.41it/s]T2S Decoding EOS [163 -> 290]
+  8%|▊         | 126/1500 [00:03<00:41, 32.97it/s]
+############ Synthesize Audio ############
+Parallel Synthesis in Progress...
+1.250	0.393	3.824	299.369
+INFO:     127.0.0.1:58384 - "POST /tts HTTP/1.1" 200 OK
+INFO:     127.0.0.1:58384 - "GET /control HTTP/1.1" 400 Bad Request
+INFO:     127.0.0.1:59838 - "GET /control HTTP/1.1" 400 Bad Request
+False False False
+Set seed to 143776
+Parallel Inference Mode Enabled
+When parallel inference mode is enabled, SoVITS V3/4 models do not support bucket processing; bucket processing has been automatically disabled.
+Actual Input Reference Text: 就比如说第一个句子，定语只是一个形容词handsome,如果把这个handsome转换成定语从句的话，那就是who is handsome。
+############ Segment Text ############
+Actual Input Target Text:
+而在疑问句里面，我们一般把or翻译为还是。好，接下来我们看一下or的第二个作用，那就是在否定句中代替and。
+Actual Input Target Text (after sentence segmentation):
+['而在疑问句里面，我们一般把or翻译为还是。好，接下来我们看一下or的第二个作用，那就是在否定句中代替and。']
+############ Extract Text BERT Features ############
+  0%|          | 0/1 [00:00<?, ?it/s]100%|██████████| 1/1 [00:00<00:00,  1.52it/s]100%|██████████| 1/1 [00:00<00:00,  1.52it/s]
+############ 推理 ############
+Processed text from the frontend (per sentence): ['而在疑问句里面,我们一般把or翻译为还是.好,接下来我们看一下or的第二个作用,那就是在否定句中代替and.']
+############ Predict Semantic Token ############
+  0%|          | 0/1500 [00:00<?, ?it/s]  0%|          | 1/1500 [00:00<11:55,  2.10it/s]  0%|          | 5/1500 [00:00<02:22, 10.47it/s]  1%|          | 9/1500 [00:00<01:27, 16.98it/s]  1%|          | 13/1500 [00:00<01:07, 21.89it/s]  1%|          | 17/1500 [00:00<00:58, 25.53it/s]  1%|▏         | 21/1500 [00:01<00:52, 28.34it/s]  2%|▏         | 25/1500 [00:01<00:48, 30.44it/s]  2%|▏         | 29/1500 [00:01<00:46, 31.32it/s]  2%|▏         | 33/1500 [00:01<00:46, 31.48it/s]  2%|▏         | 37/1500 [00:01<00:44, 32.68it/s]  3%|▎         | 41/1500 [00:01<00:43, 33.49it/s]  3%|▎         | 45/1500 [00:01<00:42, 34.06it/s]  3%|▎         | 49/1500 [00:01<00:42, 34.40it/s]  4%|▎         | 53/1500 [00:01<00:41, 34.71it/s]  4%|▍         | 57/1500 [00:02<00:41, 34.88it/s]  4%|▍         | 61/1500 [00:02<00:41, 35.02it/s]  4%|▍         | 65/1500 [00:02<00:40, 35.15it/s]  5%|▍         | 69/1500 [00:02<00:40, 35.08it/s]  5%|▍         | 73/1500 [00:02<00:40, 34.87it/s]  5%|▌         | 77/1500 [00:02<00:40, 34.85it/s]  5%|▌         | 81/1500 [00:02<00:40, 34.97it/s]  6%|▌         | 85/1500 [00:02<00:40, 35.04it/s]  6%|▌         | 89/1500 [00:02<00:40, 35.10it/s]  6%|▌         | 93/1500 [00:03<00:40, 35.06it/s]  6%|▋         | 97/1500 [00:03<00:39, 35.08it/s]  7%|▋         | 101/1500 [00:03<00:39, 35.10it/s]  7%|▋         | 105/1500 [00:03<00:39, 35.23it/s]  7%|▋         | 109/1500 [00:03<00:39, 35.28it/s]  8%|▊         | 113/1500 [00:03<00:39, 35.06it/s]  8%|▊         | 117/1500 [00:03<00:39, 34.94it/s]  8%|▊         | 121/1500 [00:03<00:39, 35.07it/s]  8%|▊         | 125/1500 [00:04<00:39, 35.15it/s]  9%|▊         | 129/1500 [00:04<00:39, 35.11it/s]  9%|▉         | 133/1500 [00:04<00:38, 35.15it/s]  9%|▉         | 137/1500 [00:04<00:38, 35.15it/s]  9%|▉         | 141/1500 [00:04<00:38, 35.13it/s] 10%|▉         | 145/1500 [00:04<00:38, 35.10it/s] 10%|▉         | 149/1500 [00:04<00:38, 35.09it/s] 10%|█         | 153/1500 [00:04<00:38, 34.98it/s] 10%|█         | 157/1500 [00:04<00:38, 34.71it/s] 11%|█         | 161/1500 [00:05<00:38, 34.60it/s] 11%|█         | 165/1500 [00:05<00:38, 34.69it/s] 11%|█▏        | 169/1500 [00:05<00:38, 34.77it/s] 12%|█▏        | 173/1500 [00:05<00:38, 34.77it/s] 12%|█▏        | 177/1500 [00:05<00:38, 34.71it/s] 12%|█▏        | 181/1500 [00:05<00:37, 34.73it/s] 12%|█▏        | 185/1500 [00:05<00:37, 34.75it/s] 13%|█▎        | 189/1500 [00:05<00:37, 34.74it/s] 13%|█▎        | 193/1500 [00:05<00:37, 34.71it/s]T2S Decoding EOS [219 -> 414]
+ 13%|█▎        | 194/1500 [00:06<00:40, 32.14it/s]
+############ Synthesize Audio ############
+Parallel Synthesis in Progress...
+1.763	0.659	6.038	328.919
+INFO:     127.0.0.1:59854 - "POST /tts HTTP/1.1" 200 OK
+INFO:     127.0.0.1:59854 - "GET /control HTTP/1.1" 400 Bad Request
+INFO:     127.0.0.1:60550 - "GET /control HTTP/1.1" 400 Bad Request
+False False False
+Set seed to 151695
+Parallel Inference Mode Enabled
+When parallel inference mode is enabled, SoVITS V3/4 models do not support bucket processing; bucket processing has been automatically disabled.
+Actual Input Reference Text: 关系代词which的使用方法其实和who的使用方法并没有什么太大的区别。
+############ Segment Text ############
+Actual Input Target Text:
+。好，以上这些就是yet的主要用法，接下来我们就学习一下连词or的用法。
+Actual Input Target Text (after sentence segmentation):
+['。好，以上这些就是yet的主要用法，接下来我们就学习一下连词or的用法。']
+############ Extract Text BERT Features ############
+  0%|          | 0/1 [00:00<?, ?it/s]100%|██████████| 1/1 [00:00<00:00,  1.80it/s]100%|██████████| 1/1 [00:00<00:00,  1.80it/s]
+############ 推理 ############
+Processed text from the frontend (per sentence): ['.好,以上这些就是yet的主要用法,接下来我们就学习一下连词or的用法.']
+############ Predict Semantic Token ############
+  0%|          | 0/1500 [00:00<?, ?it/s]  0%|          | 1/1500 [00:00<06:55,  3.61it/s]  0%|          | 5/1500 [00:00<01:36, 15.45it/s]  1%|          | 9/1500 [00:00<01:08, 21.73it/s]  1%|          | 13/1500 [00:00<00:57, 25.97it/s]  1%|          | 17/1500 [00:00<00:50, 29.26it/s]  1%|▏         | 21/1500 [00:00<00:46, 31.48it/s]  2%|▏         | 25/1500 [00:00<00:44, 32.96it/s]  2%|▏         | 29/1500 [00:01<00:43, 33.89it/s]  2%|▏         | 33/1500 [00:01<00:42, 34.65it/s]  2%|▏         | 37/1500 [00:01<00:41, 35.13it/s]  3%|▎         | 41/1500 [00:01<00:41, 35.44it/s]  3%|▎         | 45/1500 [00:01<00:40, 35.66it/s]  3%|▎         | 49/1500 [00:01<00:41, 35.32it/s]  4%|▎         | 53/1500 [00:01<00:41, 35.12it/s]  4%|▍         | 57/1500 [00:01<00:40, 35.29it/s]  4%|▍         | 61/1500 [00:01<00:40, 35.47it/s]  4%|▍         | 65/1500 [00:02<00:40, 35.44it/s]  5%|▍         | 69/1500 [00:02<00:40, 35.57it/s]  5%|▍         | 73/1500 [00:02<00:40, 35.64it/s]  5%|▌         | 77/1500 [00:02<00:39, 35.66it/s]  5%|▌         | 81/1500 [00:02<00:39, 35.68it/s]  6%|▌         | 85/1500 [00:02<00:39, 35.67it/s]  6%|▌         | 89/1500 [00:02<00:39, 35.67it/s]  6%|▌         | 93/1500 [00:02<00:40, 34.51it/s]  6%|▋         | 97/1500 [00:02<00:41, 33.97it/s]  7%|▋         | 101/1500 [00:03<00:40, 34.41it/s]  7%|▋         | 105/1500 [00:03<00:40, 34.72it/s]  7%|▋         | 109/1500 [00:03<00:39, 34.83it/s]  8%|▊         | 113/1500 [00:03<00:39, 35.05it/s]T2S Decoding EOS [141 -> 256]
+  8%|▊         | 114/1500 [00:03<00:42, 32.55it/s]
+############ Synthesize Audio ############
+Parallel Synthesis in Progress...
+1.206	0.555	3.504	204.828
+INFO:     127.0.0.1:60554 - "POST /tts HTTP/1.1" 200 OK
+ERROR:    Exception in ASGI application
+Traceback (most recent call last):
+  File "/opt/hostedtoolcache/Python/3.12.16/x64/lib/python3.12/site-packages/uvicorn/protocols/http/httptools_impl.py", line 422, in run_asgi
+    result = await app(  # type: ignore[func-returns-value]
+             ^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^
+  File "/opt/hostedtoolcache/Python/3.12.16/x64/lib/python3.12/site-packages/uvicorn/middleware/proxy_headers.py", line 63, in __call__
+    return await self.app(scope, receive, send)
+           ^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^
+  File "/opt/hostedtoolcache/Python/3.12.16/x64/lib/python3.12/site-packages/fastapi/applications.py", line 1054, in __call__
+    await super().__call__(scope, receive, send)
+  File "/opt/hostedtoolcache/Python/3.12.16/x64/lib/python3.12/site-packages/starlette/applications.py", line 113, in __call__
+    await self.middleware_stack(scope, receive, send)
+  File "/opt/hostedtoolcache/Python/3.12.16/x64/lib/python3.12/site-packages/starlette/middleware/errors.py", line 165, in __call__
+    await self.app(scope, receive, _send)
+  File "/opt/hostedtoolcache/Python/3.12.16/x64/lib/python3.12/site-packages/starlette/middleware/exceptions.py", line 62, in __call__
+    await wrap_app_handling_exceptions(self.app, conn)(scope, receive, send)
+  File "/opt/hostedtoolcache/Python/3.12.16/x64/lib/python3.12/site-packages/starlette/_exception_handler.py", line 51, in wrapped_app
+    await app(scope, receive, sender)
+  File "/opt/hostedtoolcache/Python/3.12.16/x64/lib/python3.12/site-packages/starlette/routing.py", line 715, in __call__
+    await self.middleware_stack(scope, receive, send)
+  File "/opt/hostedtoolcache/Python/3.12.16/x64/lib/python3.12/site-packages/starlette/routing.py", line 735, in app
+    await route.handle(scope, receive, send)
+  File "/opt/hostedtoolcache/Python/3.12.16/x64/lib/python3.12/site-packages/starlette/routing.py", line 288, in handle
+    await self.app(scope, receive, send)
+  File "/opt/hostedtoolcache/Python/3.12.16/x64/lib/python3.12/site-packages/starlette/routing.py", line 76, in app
+    await wrap_app_handling_exceptions(app, request)(scope, receive, send)
+  File "/opt/hostedtoolcache/Python/3.12.16/x64/lib/python3.12/site-packages/starlette/_exception_handler.py", line 51, in wrapped_app
+    await app(scope, receive, sender)
+  File "/opt/hostedtoolcache/Python/3.12.16/x64/lib/python3.12/site-packages/starlette/routing.py", line 73, in app
+    response = await f(request)
+               ^^^^^^^^^^^^^^^^
+  File "/opt/hostedtoolcache/Python/3.12.16/x64/lib/python3.12/site-packages/fastapi/routing.py", line 301, in app
+    raw_response = await run_endpoint_function(
+                   ^^^^^^^^^^^^^^^^^^^^^^^^^^^^
+  File "/opt/hostedtoolcache/Python/3.12.16/x64/lib/python3.12/site-packages/fastapi/routing.py", line 212, in run_endpoint_function
+    return await dependant.call(**values)
+           ^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^
+  File "/mnt/w/g/GPT-SoVITS-v5-20261006nvidia50x0/api_v2.py", line 458, in control
+    handle_control(command)
+  File "/mnt/w/g/GPT-SoVITS-v5-20261006nvidia50x0/api_v2.py", line 308, in handle_control
+    exit(0)
+  File "<frozen _sitebuiltins>", line 26, in __call__
+SystemExit: 0
+INFO:     127.0.0.1:60554 - "GET /control?command=exit HTTP/1.1" 500 Internal Server Error
+INFO:     Shutting down
+INFO:     Waiting for application shutdown.
+INFO:     Application shutdown complete.
+INFO:     Finished server process [4223]

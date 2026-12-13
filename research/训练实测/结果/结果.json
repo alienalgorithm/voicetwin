@@ -1,7 +1,7 @@
 {
  "variant": "default",
  "variant_note": "和老师的 8 GB 显卡上程序的默认练法一样：音色 V5 LoRA 每批 1 条、8 轮；语气 GPT 每批 4 条、20 轮（处理器上是全精度，程序会把填的每批数量减半，所以填 8；只练 V5 时「每批数量」也会用在音色 LoRA 上，所以 LoRA 明确写 1 条）",
- "made": "2026-12-13 09:38:48",
+ "made": "2026-12-13 19:45:44",
  "prep": {
   "counts": {
    "total": 1221,
@@ -222,11 +222,614 @@
   "variant": "default"
  },
  "ranking": {
-  "order": [],
+  "order": [
+   "base-g10",
+   "s1-g20",
+   "s2-g15",
+   "s1-g5",
+   "s2-g20",
+   "s1-g10",
+   "s8-g20",
+   "s2-g5",
+   "s4-g20",
+   "s1-g15",
+   "s4-g15",
+   "s8-g5",
+   "s8-g10",
+   "s4-g5",
+   "base-g20",
+   "s8-g15",
+   "s2-g10",
+   "s4-g10",
+   "base-g10-c0"
+  ],
   "notes": [],
-  "tie": null
+  "tie": true,
+  "tradeoff": [],
+  "keep_two": true,
+  "four_ok": true,
+  "ci_p": 0.7435,
+  "gated": {
+   "s8-g15": "s8-g15 读错的字明显比 s8-g20 多（错字率 4.3% 对 3.1%，超出误差范围），所以不能排第一。",
+   "base-g20": "base-g20 读错的字明显比 s8-g20 多（错字率 5.0% 对 3.1%，超出误差范围），所以不能排第一。",
+   "s2-g10": "s2-g10 读错的字明显比 s8-g20 多（错字率 5.1% 对 3.1%，超出误差范围），所以不能排第一。",
+   "s4-g10": "s4-g10 读错的字明显比 s8-g20 多（错字率 5.1% 对 3.1%，超出误差范围），所以不能排第一。",
+   "base-g10-c0": "base-g10-c0 读错的字明显比 s8-g20 多（错字率 9.4% 对 3.1%，超出误差范围），所以不能排第一。"
+  },
+  "n_items": 20
  },
- "rows": [],
+ "rows": [
+  {
+   "名次": 1,
+   "候选": "base-g10",
+   "第几轮实测": 1,
+   "音色LoRA轮数": "底模",
+   "语气GPT轮数": 10,
+   "cfg_rate": "auto",
+   "状态": "ok",
+   "说明": null,
+   "像你本人%": 96.46,
+   "分组像你本人%": {
+    "mixed": 98.43,
+    "zh": 93.48
+   },
+   "综合分S": 2.4933,
+   "S误差": 0.0478,
+   "错字率": 0.0501,
+   "to_real": 0.904,
+   "dur_ratio_median": 1.014,
+   "rhythm_dev": 0.0648,
+   "r_f0": 0.612,
+   "n_items": 20,
+   "failed": 0,
+   "每句秒数": 298.7,
+   "用时秒": 5974.7,
+   "模型文件": {
+    "sovits": "s2Gv5dev.pth",
+    "gpt": "vt_6c65d5-e10.ckpt"
+   }
+  },
+  {
+   "名次": 2,
+   "候选": "s1-g20",
+   "第几轮实测": 1,
+   "音色LoRA轮数": 1,
+   "语气GPT轮数": 20,
+   "cfg_rate": "auto",
+   "状态": "ok",
+   "说明": null,
+   "像你本人%": 96.02,
+   "分组像你本人%": {
+    "mixed": 97.31,
+    "zh": 94.07
+   },
+   "综合分S": 2.5071,
+   "S误差": 0.0468,
+   "错字率": 0.0386,
+   "to_real": 0.9068,
+   "dur_ratio_median": 0.986,
+   "rhythm_dev": 0.0768,
+   "r_f0": 0.623,
+   "n_items": 20,
+   "failed": 0,
+   "每句秒数": 240.0,
+   "用时秒": 4799.1,
+   "模型文件": {
+    "sovits": "vt_6c65d5_e1_s1198_l32.pth",
+    "gpt": "vt_6c65d5-e20.ckpt"
+   }
+  },
+  {
+   "名次": 3,
+   "候选": "s2-g15",
+   "第几轮实测": 1,
+   "音色LoRA轮数": 2,
+   "语气GPT轮数": 15,
+   "cfg_rate": "auto",
+   "状态": "ok",
+   "说明": null,
+   "像你本人%": 95.93,
+   "分组像你本人%": {
+    "mixed": 97.75,
+    "zh": 93.18
+   },
+   "综合分S": 2.5127,
+   "S误差": 0.0414,
+   "错字率": 0.0406,
+   "to_real": 0.909,
+   "dur_ratio_median": 1.002,
+   "rhythm_dev": 0.0724,
+   "r_f0": 0.637,
+   "n_items": 20,
+   "failed": 0,
+   "每句秒数": 333.5,
+   "用时秒": 6669.3,
+   "模型文件": {
+    "sovits": "vt_6c65d5_e2_s2396_l32.pth",
+    "gpt": "vt_6c65d5-e15.ckpt"
+   }
+  },
+  {
+   "名次": 4,
+   "候选": "s1-g5",
+   "第几轮实测": 1,
+   "音色LoRA轮数": 1,
+   "语气GPT轮数": 5,
+   "cfg_rate": "auto",
+   "状态": "ok",
+   "说明": null,
+   "像你本人%": 95.93,
+   "分组像你本人%": {
+    "mixed": 97.97,
+    "zh": 92.85
+   },
+   "综合分S": 2.4841,
+   "S误差": 0.0583,
+   "错字率": 0.0526,
+   "to_real": 0.9067,
+   "dur_ratio_median": 1.0,
+   "rhythm_dev": 0.0632,
+   "r_f0": 0.634,
+   "n_items": 20,
+   "failed": 0,
+   "每句秒数": 294.0,
+   "用时秒": 5881.0,
+   "模型文件": {
+    "sovits": "vt_6c65d5_e1_s1198_l32.pth",
+    "gpt": "vt_6c65d5-e5.ckpt"
+   }
+  },
+  {
+   "名次": 5,
+   "候选": "s2-g20",
+   "第几轮实测": 1,
+   "音色LoRA轮数": 2,
+   "语气GPT轮数": 20,
+   "cfg_rate": "auto",
+   "状态": "ok",
+   "说明": null,
+   "像你本人%": 95.87,
+   "分组像你本人%": {
+    "mixed": 97.52,
+    "zh": 93.38
+   },
+   "综合分S": 2.5161,
+   "S误差": 0.0456,
+   "错字率": 0.0389,
+   "to_real": 0.9149,
+   "dur_ratio_median": 0.996,
+   "rhythm_dev": 0.0738,
+   "r_f0": 0.622,
+   "n_items": 20,
+   "failed": 0,
+   "每句秒数": 340.1,
+   "用时秒": 6801.3,
+   "模型文件": {
+    "sovits": "vt_6c65d5_e2_s2396_l32.pth",
+    "gpt": "vt_6c65d5-e20.ckpt"
+   }
+  },
+  {
+   "名次": 6,
+   "候选": "s1-g10",
+   "第几轮实测": 1,
+   "音色LoRA轮数": 1,
+   "语气GPT轮数": 10,
+   "cfg_rate": "auto",
+   "状态": "ok",
+   "说明": null,
+   "像你本人%": 95.52,
+   "分组像你本人%": {
+    "mixed": 97.72,
+    "zh": 92.19
+   },
+   "综合分S": 2.4888,
+   "S误差": 0.0529,
+   "错字率": 0.0481,
+   "to_real": 0.9058,
+   "dur_ratio_median": 1.014,
+   "rhythm_dev": 0.0615,
+   "r_f0": 0.642,
+   "n_items": 20,
+   "failed": 0,
+   "每句秒数": 211.7,
+   "用时秒": 4233.5,
+   "模型文件": {
+    "sovits": "vt_6c65d5_e1_s1198_l32.pth",
+    "gpt": "vt_6c65d5-e10.ckpt"
+   }
+  },
+  {
+   "名次": 7,
+   "候选": "s8-g20",
+   "第几轮实测": 1,
+   "音色LoRA轮数": 8,
+   "语气GPT轮数": 20,
+   "cfg_rate": "auto",
+   "状态": "ok",
+   "说明": null,
+   "像你本人%": 95.47,
+   "分组像你本人%": {
+    "mixed": 96.5,
+    "zh": 93.91
+   },
+   "综合分S": 2.5288,
+   "S误差": 0.045,
+   "错字率": 0.0315,
+   "to_real": 0.9136,
+   "dur_ratio_median": 0.996,
+   "rhythm_dev": 0.0741,
+   "r_f0": 0.624,
+   "n_items": 20,
+   "failed": 0,
+   "每句秒数": 328.0,
+   "用时秒": 6560.8,
+   "模型文件": {
+    "sovits": "vt_6c65d5_e8_s9584_l32.pth",
+    "gpt": "vt_6c65d5-e20.ckpt"
+   }
+  },
+  {
+   "名次": 8,
+   "候选": "s2-g5",
+   "第几轮实测": 1,
+   "音色LoRA轮数": 2,
+   "语气GPT轮数": 5,
+   "cfg_rate": "auto",
+   "状态": "ok",
+   "说明": null,
+   "像你本人%": 95.45,
+   "分组像你本人%": {
+    "mixed": 98.01,
+    "zh": 91.59
+   },
+   "综合分S": 2.5104,
+   "S误差": 0.0542,
+   "错字率": 0.045,
+   "to_real": 0.9122,
+   "dur_ratio_median": 1.002,
+   "rhythm_dev": 0.0624,
+   "r_f0": 0.644,
+   "n_items": 20,
+   "failed": 0,
+   "每句秒数": 210.1,
+   "用时秒": 4203.0,
+   "模型文件": {
+    "sovits": "vt_6c65d5_e2_s2396_l32.pth",
+    "gpt": "vt_6c65d5-e5.ckpt"
+   }
+  },
+  {
+   "名次": 9,
+   "候选": "s4-g20",
+   "第几轮实测": 1,
+   "音色LoRA轮数": 4,
+   "语气GPT轮数": 20,
+   "cfg_rate": "auto",
+   "状态": "ok",
+   "说明": null,
+   "像你本人%": 95.3,
+   "分组像你本人%": {
+    "mixed": 96.27,
+    "zh": 93.84
+   },
+   "综合分S": 2.4869,
+   "S误差": 0.0436,
+   "错字率": 0.0386,
+   "to_real": 0.9089,
+   "dur_ratio_median": 0.996,
+   "rhythm_dev": 0.0738,
+   "r_f0": 0.629,
+   "n_items": 20,
+   "failed": 0,
+   "每句秒数": 179.2,
+   "用时秒": 3584.2,
+   "模型文件": {
+    "sovits": "vt_6c65d5_e4_s4792_l32.pth",
+    "gpt": "vt_6c65d5-e20.ckpt"
+   }
+  },
+  {
+   "名次": 10,
+   "候选": "s1-g15",
+   "第几轮实测": 1,
+   "音色LoRA轮数": 1,
+   "语气GPT轮数": 15,
+   "cfg_rate": "auto",
+   "状态": "ok",
+   "说明": null,
+   "像你本人%": 95.28,
+   "分组像你本人%": {
+    "mixed": 96.96,
+    "zh": 92.73
+   },
+   "综合分S": 2.5012,
+   "S误差": 0.0422,
+   "错字率": 0.0377,
+   "to_real": 0.9047,
+   "dur_ratio_median": 1.002,
+   "rhythm_dev": 0.0727,
+   "r_f0": 0.634,
+   "n_items": 20,
+   "failed": 0,
+   "每句秒数": 216.7,
+   "用时秒": 4334.4,
+   "模型文件": {
+    "sovits": "vt_6c65d5_e1_s1198_l32.pth",
+    "gpt": "vt_6c65d5-e15.ckpt"
+   }
+  },
+  {
+   "名次": 11,
+   "候选": "s4-g15",
+   "第几轮实测": 1,
+   "音色LoRA轮数": 4,
+   "语气GPT轮数": 15,
+   "cfg_rate": "auto",
+   "状态": "ok",
+   "说明": null,
+   "像你本人%": 95.27,
+   "分组像你本人%": {
+    "mixed": 96.8,
+    "zh": 92.95
+   },
+   "综合分S": 2.5068,
+   "S误差": 0.0335,
+   "错字率": 0.035,
+   "to_real": 0.908,
+   "dur_ratio_median": 1.004,
+   "rhythm_dev": 0.0721,
+   "r_f0": 0.63,
+   "n_items": 20,
+   "failed": 0,
+   "每句秒数": 191.2,
+   "用时秒": 3823.9,
+   "模型文件": {
+    "sovits": "vt_6c65d5_e4_s4792_l32.pth",
+    "gpt": "vt_6c65d5-e15.ckpt"
+   }
+  },
+  {
+   "名次": 12,
+   "候选": "s8-g5",
+   "第几轮实测": 1,
+   "音色LoRA轮数": 8,
+   "语气GPT轮数": 5,
+   "cfg_rate": "auto",
+   "状态": "ok",
+   "说明": null,
+   "像你本人%": 95.14,
+   "分组像你本人%": {
+    "mixed": 97.09,
+    "zh": 92.18
+   },
+   "综合分S": 2.49,
+   "S误差": 0.0494,
+   "错字率": 0.0496,
+   "to_real": 0.9132,
+   "dur_ratio_median": 0.993,
+   "rhythm_dev": 0.0618,
+   "r_f0": 0.641,
+   "n_items": 20,
+   "failed": 0,
+   "每句秒数": 173.4,
+   "用时秒": 3467.8,
+   "模型文件": {
+    "sovits": "vt_6c65d5_e8_s9584_l32.pth",
+    "gpt": "vt_6c65d5-e5.ckpt"
+   }
+  },
+  {
+   "名次": 13,
+   "候选": "s8-g10",
+   "第几轮实测": 1,
+   "音色LoRA轮数": 8,
+   "语气GPT轮数": 10,
+   "cfg_rate": "auto",
+   "状态": "ok",
+   "说明": null,
+   "像你本人%": 94.96,
+   "分组像你本人%": {
+    "mixed": 96.56,
+    "zh": 92.54
+   },
+   "综合分S": 2.4985,
+   "S误差": 0.0513,
+   "错字率": 0.0432,
+   "to_real": 0.911,
+   "dur_ratio_median": 1.014,
+   "rhythm_dev": 0.0611,
+   "r_f0": 0.632,
+   "n_items": 20,
+   "failed": 0,
+   "每句秒数": 288.1,
+   "用时秒": 5762.5,
+   "模型文件": {
+    "sovits": "vt_6c65d5_e8_s9584_l32.pth",
+    "gpt": "vt_6c65d5-e10.ckpt"
+   }
+  },
+  {
+   "名次": 14,
+   "候选": "s4-g5",
+   "第几轮实测": 1,
+   "音色LoRA轮数": 4,
+   "语气GPT轮数": 5,
+   "cfg_rate": "auto",
+   "状态": "ok",
+   "说明": null,
+   "像你本人%": 94.72,
+   "分组像你本人%": {
+    "mixed": 96.46,
+    "zh": 92.1
+   },
+   "综合分S": 2.4589,
+   "S误差": 0.0545,
+   "错字率": 0.0508,
+   "to_real": 0.9067,
+   "dur_ratio_median": 0.993,
+   "rhythm_dev": 0.0618,
+   "r_f0": 0.633,
+   "n_items": 20,
+   "failed": 0,
+   "每句秒数": 261.9,
+   "用时秒": 5237.4,
+   "模型文件": {
+    "sovits": "vt_6c65d5_e4_s4792_l32.pth",
+    "gpt": "vt_6c65d5-e5.ckpt"
+   }
+  },
+  {
+   "名次": 15,
+   "候选": "base-g20",
+   "第几轮实测": 1,
+   "音色LoRA轮数": "底模",
+   "语气GPT轮数": 20,
+   "cfg_rate": "auto",
+   "状态": "ok",
+   "说明": null,
+   "像你本人%": 95.9,
+   "分组像你本人%": {
+    "mixed": 98.08,
+    "zh": 92.61
+   },
+   "综合分S": 2.4731,
+   "S误差": 0.0467,
+   "错字率": 0.0497,
+   "to_real": 0.9032,
+   "dur_ratio_median": 0.986,
+   "rhythm_dev": 0.076,
+   "r_f0": 0.609,
+   "n_items": 20,
+   "failed": 0,
+   "每句秒数": 297.3,
+   "用时秒": 5945.3,
+   "模型文件": {
+    "sovits": "s2Gv5dev.pth",
+    "gpt": "vt_6c65d5-e20.ckpt"
+   }
+  },
+  {
+   "名次": 16,
+   "候选": "s8-g15",
+   "第几轮实测": 1,
+   "音色LoRA轮数": 8,
+   "语气GPT轮数": 15,
+   "cfg_rate": "auto",
+   "状态": "ok",
+   "说明": null,
+   "像你本人%": 95.56,
+   "分组像你本人%": {
+    "mixed": 97.09,
+    "zh": 93.25
+   },
+   "综合分S": 2.5003,
+   "S误差": 0.0363,
+   "错字率": 0.0432,
+   "to_real": 0.9107,
+   "dur_ratio_median": 1.002,
+   "rhythm_dev": 0.0724,
+   "r_f0": 0.622,
+   "n_items": 20,
+   "failed": 0,
+   "每句秒数": 345.4,
+   "用时秒": 6908.7,
+   "模型文件": {
+    "sovits": "vt_6c65d5_e8_s9584_l32.pth",
+    "gpt": "vt_6c65d5-e15.ckpt"
+   }
+  },
+  {
+   "名次": 17,
+   "候选": "s2-g10",
+   "第几轮实测": 1,
+   "音色LoRA轮数": 2,
+   "语气GPT轮数": 10,
+   "cfg_rate": "auto",
+   "状态": "ok",
+   "说明": null,
+   "像你本人%": 95.31,
+   "分组像你本人%": {
+    "mixed": 97.94,
+    "zh": 91.34
+   },
+   "综合分S": 2.4738,
+   "S误差": 0.0644,
+   "错字率": 0.0513,
+   "to_real": 0.9104,
+   "dur_ratio_median": 1.015,
+   "rhythm_dev": 0.0616,
+   "r_f0": 0.645,
+   "n_items": 20,
+   "failed": 0,
+   "每句秒数": 305.9,
+   "用时秒": 6118.3,
+   "模型文件": {
+    "sovits": "vt_6c65d5_e2_s2396_l32.pth",
+    "gpt": "vt_6c65d5-e10.ckpt"
+   }
+  },
+  {
+   "名次": 18,
+   "候选": "s4-g10",
+   "第几轮实测": 1,
+   "音色LoRA轮数": 4,
+   "语气GPT轮数": 10,
+   "cfg_rate": "auto",
+   "状态": "ok",
+   "说明": null,
+   "像你本人%": 94.8,
+   "分组像你本人%": {
+    "mixed": 96.67,
+    "zh": 91.97
+   },
+   "综合分S": 2.4597,
+   "S误差": 0.061,
+   "错字率": 0.051,
+   "to_real": 0.9078,
+   "dur_ratio_median": 1.015,
+   "rhythm_dev": 0.0613,
+   "r_f0": 0.636,
+   "n_items": 20,
+   "failed": 0,
+   "每句秒数": 296.8,
+   "用时秒": 5936.3,
+   "模型文件": {
+    "sovits": "vt_6c65d5_e4_s4792_l32.pth",
+    "gpt": "vt_6c65d5-e10.ckpt"
+   }
+  },
+  {
+   "名次": 19,
+   "候选": "base-g10-c0",
+   "第几轮实测": 2,
+   "音色LoRA轮数": "底模",
+   "语气GPT轮数": 10,
+   "cfg_rate": 0.0,
+   "状态": "ok",
+   "说明": null,
+   "像你本人%": 50.12,
+   "分组像你本人%": {
+    "mixed": 52.97,
+    "zh": 45.81
+   },
+   "综合分S": 0.9501,
+   "S误差": 0.0655,
+   "错字率": 0.0942,
+   "to_real": 0.5999,
+   "dur_ratio_median": 1.02,
+   "rhythm_dev": 0.0642,
+   "r_f0": 0.039,
+   "n_items": 20,
+   "failed": 0,
+   "每句秒数": 130.1,
+   "用时秒": 2602.4,
+   "模型文件": {
+    "sovits": "s2Gv5dev.pth",
+    "gpt": "vt_6c65d5-e10.ckpt"
+   }
+  }
+ ],
  "timing": {
   "prep": {
    "下载录音": 30.1,
@@ -353,13 +956,335 @@
   ],
   "eval_shards": [
    {
-    "round": 0,
+    "round": 1,
     "shard": 0,
+    "cands": [
+     "s1-g5"
+    ],
+    "load_seconds": 58.6,
+    "seconds": 5966.4,
+    "asr": {
+     "zh": "paraformer",
+     "en": "whisper-small"
+    }
+   },
+   {
+    "round": 1,
+    "shard": 1,
+    "cands": [
+     "s1-g10"
+    ],
+    "load_seconds": 59.4,
+    "seconds": 4320.9,
+    "asr": {
+     "zh": "paraformer",
+     "en": "whisper-small"
+    }
+   },
+   {
+    "round": 1,
+    "shard": 10,
+    "cands": [
+     "s4-g15"
+    ],
+    "load_seconds": 42.0,
+    "seconds": 3888.8,
+    "asr": {
+     "zh": "paraformer",
+     "en": "whisper-small"
+    }
+   },
+   {
+    "round": 1,
+    "shard": 11,
+    "cands": [
+     "s4-g20"
+    ],
+    "load_seconds": 54.1,
+    "seconds": 3663.8,
+    "asr": {
+     "zh": "paraformer",
+     "en": "whisper-small"
+    }
+   },
+   {
+    "round": 1,
+    "shard": 12,
+    "cands": [
+     "s8-g5"
+    ],
+    "load_seconds": 40.9,
+    "seconds": 3531.5,
+    "asr": {
+     "zh": "paraformer",
+     "en": "whisper-small"
+    }
+   },
+   {
+    "round": 1,
+    "shard": 13,
+    "cands": [
+     "s8-g10"
+    ],
+    "load_seconds": 57.1,
+    "seconds": 5844.9,
+    "asr": {
+     "zh": "paraformer",
+     "en": "whisper-small"
+    }
+   },
+   {
+    "round": 1,
+    "shard": 14,
+    "cands": [
+     "s8-g15"
+    ],
+    "load_seconds": 61.4,
+    "seconds": 6986.2,
+    "asr": {
+     "zh": "paraformer",
+     "en": "whisper-small"
+    }
+   },
+   {
+    "round": 1,
+    "shard": 15,
     "cands": [
      "s8-g20"
     ],
-    "load_seconds": 2198.1,
-    "seconds": 2659.9,
+    "load_seconds": 60.3,
+    "seconds": 6636.5,
+    "asr": {
+     "zh": "paraformer",
+     "en": "whisper-small"
+    }
+   },
+   {
+    "round": 1,
+    "shard": 16,
+    "cands": [
+     "base-g10"
+    ],
+    "load_seconds": 53.7,
+    "seconds": 6053.0,
+    "asr": {
+     "zh": "paraformer",
+     "en": "whisper-small"
+    }
+   },
+   {
+    "round": 1,
+    "shard": 17,
+    "cands": [
+     "base-g20"
+    ],
+    "load_seconds": 55.2,
+    "seconds": 6025.8,
+    "asr": {
+     "zh": "paraformer",
+     "en": "whisper-small"
+    }
+   },
+   {
+    "round": 1,
+    "shard": 2,
+    "cands": [
+     "s1-g15"
+    ],
+    "load_seconds": 60.4,
+    "seconds": 4423.8,
+    "asr": {
+     "zh": "paraformer",
+     "en": "whisper-small"
+    }
+   },
+   {
+    "round": 1,
+    "shard": 3,
+    "cands": [
+     "s1-g20"
+    ],
+    "load_seconds": 64.7,
+    "seconds": 4880.0,
+    "asr": {
+     "zh": "paraformer",
+     "en": "whisper-small"
+    }
+   },
+   {
+    "round": 1,
+    "shard": 4,
+    "cands": [
+     "s2-g5"
+    ],
+    "load_seconds": 58.9,
+    "seconds": 4290.3,
+    "asr": {
+     "zh": "paraformer",
+     "en": "whisper-small"
+    }
+   },
+   {
+    "round": 1,
+    "shard": 5,
+    "cands": [
+     "s2-g10"
+    ],
+    "load_seconds": 54.3,
+    "seconds": 6195.0,
+    "asr": {
+     "zh": "paraformer",
+     "en": "whisper-small"
+    }
+   },
+   {
+    "round": 1,
+    "shard": 6,
+    "cands": [
+     "s2-g15"
+    ],
+    "load_seconds": 60.2,
+    "seconds": 6745.1,
+    "asr": {
+     "zh": "paraformer",
+     "en": "whisper-small"
+    }
+   },
+   {
+    "round": 1,
+    "shard": 7,
+    "cands": [
+     "s2-g20"
+    ],
+    "load_seconds": 59.8,
+    "seconds": 6876.3,
+    "asr": {
+     "zh": "paraformer",
+     "en": "whisper-small"
+    }
+   },
+   {
+    "round": 1,
+    "shard": 8,
+    "cands": [
+     "s4-g5"
+    ],
+    "load_seconds": 43.0,
+    "seconds": 5305.2,
+    "asr": {
+     "zh": "paraformer",
+     "en": "whisper-small"
+    }
+   },
+   {
+    "round": 1,
+    "shard": 9,
+    "cands": [
+     "s4-g10"
+    ],
+    "load_seconds": 54.4,
+    "seconds": 6017.2,
+    "asr": {
+     "zh": "paraformer",
+     "en": "whisper-small"
+    }
+   },
+   {
+    "round": 2,
+    "shard": 0,
+    "cands": [
+     "base-g10@0"
+    ],
+    "load_seconds": 42.2,
+    "seconds": 2669.5,
+    "asr": {
+     "zh": "paraformer",
+     "en": "whisper-small"
+    }
+   },
+   {
+    "round": 2,
+    "shard": 1,
+    "cands": [],
+    "load_seconds": 57.1,
+    "seconds": 81.7,
+    "asr": {
+     "zh": "paraformer",
+     "en": "whisper-small"
+    }
+   },
+   {
+    "round": 2,
+    "shard": 2,
+    "cands": [],
+    "load_seconds": 43.8,
+    "seconds": 67.7,
+    "asr": {
+     "zh": "paraformer",
+     "en": "whisper-small"
+    }
+   },
+   {
+    "round": 2,
+    "shard": 3,
+    "cands": [],
+    "load_seconds": 45.2,
+    "seconds": 69.7,
+    "asr": {
+     "zh": "paraformer",
+     "en": "whisper-small"
+    }
+   },
+   {
+    "round": 2,
+    "shard": 4,
+    "cands": [],
+    "load_seconds": 60.4,
+    "seconds": 85.8,
+    "asr": {
+     "zh": "paraformer",
+     "en": "whisper-small"
+    }
+   },
+   {
+    "round": 2,
+    "shard": 5,
+    "cands": [],
+    "load_seconds": 42.5,
+    "seconds": 64.1,
+    "asr": {
+     "zh": "paraformer",
+     "en": "whisper-small"
+    }
+   },
+   {
+    "round": 2,
+    "shard": 6,
+    "cands": [],
+    "load_seconds": 58.8,
+    "seconds": 84.2,
+    "asr": {
+     "zh": "paraformer",
+     "en": "whisper-small"
+    }
+   },
+   {
+    "round": 2,
+    "shard": 7,
+    "cands": [],
+    "load_seconds": 58.8,
+    "seconds": 86.6,
+    "asr": {
+     "zh": "paraformer",
+     "en": "whisper-small"
+    }
+   },
+   {
+    "round": 2,
+    "shard": 8,
+    "cands": [],
+    "load_seconds": 57.0,
+    "seconds": 81.9,
     "asr": {
      "zh": "paraformer",
      "en": "whisper-small"
