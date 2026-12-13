@@ -1,7 +1,7 @@
 {
  "variant": "default",
  "variant_note": "和老师的 8 GB 显卡上程序的默认练法一样：音色 V5 LoRA 每批 1 条、8 轮；语气 GPT 每批 4 条、20 轮（处理器上是全精度，程序会把填的每批数量减半，所以填 8；只练 V5 时「每批数量」也会用在音色 LoRA 上，所以 LoRA 明确写 1 条）",
- "made": "2026-12-13 06:07:20",
+ "made": "2026-12-13 08:42:17",
  "prep": {
   "counts": {
    "total": 1221,
@@ -207,7 +207,20 @@
    }
   ]
  },
- "done": null,
+ "done": {
+  "kind": "done",
+  "finished": "2026-12-13 08:41:21",
+  "epochs": {
+   "lora": 8,
+   "gpt": 20
+  },
+  "planned": {
+   "lora": 8,
+   "gpt": 20
+  },
+  "plan": "训练计划：「一模一样」训练——没有检测到能用的 N 卡 → 音色（v5dev）每批 1 条（你指定的）、语气每批 4 条（你指定的）（仍然按「一模一样」训练，但用处理器会非常慢）；音色 v5dev（官方的 LoRA 练法）8 轮、每轮存一个；语气 GPT 20 轮、每轮存一个；中文和英文都参加训练（素材里有 691 句夹着英文）；训练完用你没参加训练的 20 句录音和 24 句检查用的句子，把音色第 1 轮、语气第 4 轮以后存下的每个版本，还有音色没有训练的 V5 底模都试一遍，挑最像你的；不开 DPO（官方实验功能，显存也不够；需要的话可以在高级设置里手动打开）。",
+  "variant": "default"
+ },
  "ranking": {
   "order": [],
   "notes": [],
@@ -311,12 +324,37 @@
     "finished": "2026-12-13 06:05:35",
     "vt_timing": null,
     "error": null
+   },
+   {
+    "job": "train-6",
+    "result": "done",
+    "why_stopped": "",
+    "seconds": 8605.4,
+    "epochs_before": {
+     "lora": 8,
+     "gpt": 16
+    },
+    "epochs_after": {
+     "lora": 8,
+     "gpt": 20
+    },
+    "started": "2026-12-13 06:17:56",
+    "finished": "2026-12-13 08:41:21",
+    "vt_timing": {
+     "features_s": 7.3,
+     "probe_s": null,
+     "lora_v5dev_s": 10.8,
+     "gpt_s": 8550.7,
+     "gpt_s_per_epoch": 2137.7,
+     "total_s": 8570.5
+    },
+    "error": null
    }
   ],
   "eval_shards": [],
   "lora_epoch_seconds_median": 4480.5,
   "lora_epoch_seconds_n": 4,
-  "gpt_epoch_seconds_median": 1453.8,
-  "gpt_epoch_seconds_n": 14
+  "gpt_epoch_seconds_median": 1469.6,
+  "gpt_epoch_seconds_n": 16
  }
 }

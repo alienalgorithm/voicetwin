@@ -337,13 +337,90 @@
   "epochs_after": {
    "lora": 8,
    "gpt": 16
-  },
-  "pack": {
+  }
+ },
+ {
+  "job": "train-6",
+  "variant": "default",
+  "started": "2026-12-13 06:17:56",
+  "job_started": "2026-12-13 06:07:27",
+  "budget_min": 300.0,
+  "restore": {
    "kind": "state",
    "files": 4915,
-   "bytes": 9855477760,
-   "seconds": 50.8,
-   "parts": 5
+   "seconds": 28.2,
+   "made": "2026-12-13 06:05:35"
+  },
+  "plan": "训练计划：「一模一样」训练——没有检测到能用的 N 卡 → 音色（v5dev）每批 1 条（你指定的）、语气每批 4 条（你指定的）（仍然按「一模一样」训练，但用处理器会非常慢）；音色 v5dev（官方的 LoRA 练法）8 轮、每轮存一个；语气 GPT 20 轮、每轮存一个；中文和英文都参加训练（素材里有 691 句夹着英文）；训练完用你没参加训练的 20 句录音和 24 句检查用的句子，把音色第 1 轮、语气第 4 轮以后存下的每个版本，还有音色没有训练的 V5 底模都试一遍，挑最像你的；不开 DPO（官方实验功能，显存也不够；需要的话可以在高级设置里手动打开）。",
+  "plan_state": "continue",
+  "plan_note": "素材没变：接着上次没做完的训练往下练。",
+  "planned_epochs": {
+   "lora": 8,
+   "gpt": 20
+  },
+  "batch": {
+   "lora": 1,
+   "gpt": 4
+  },
+  "epochs_before": {
+   "lora": 8,
+   "gpt": 16
+  },
+  "result": "done",
+  "why_stopped": "",
+  "saves": [
+   {
+    "stage": "gpt",
+    "epoch": 17,
+    "saved_at": 1797144811.7,
+    "epoch_seconds": 2081.0,
+    "from_stage_start": true
+   },
+   {
+    "stage": "gpt",
+    "epoch": 18,
+    "saved_at": 1797146926.9,
+    "epoch_seconds": 2115.2
+   },
+   {
+    "stage": "gpt",
+    "epoch": 19,
+    "saved_at": 1797149070.5,
+    "epoch_seconds": 2143.6
+   }
+  ],
+  "finished": "2026-12-13 08:41:21",
+  "seconds": 8605.4,
+  "epochs_after": {
+   "lora": 8,
+   "gpt": 20
+  },
+  "vt_timing": {
+   "features_s": 7.3,
+   "probe_s": null,
+   "lora_v5dev_s": 10.8,
+   "gpt_s": 8550.7,
+   "gpt_s_per_epoch": 2137.7,
+   "total_s": 8570.5
+  },
+  "trained_counts": {
+   "sovits": 1198,
+   "gpt": 1198,
+   "expected": 1198,
+   "reasons": {},
+   "ids": []
+  },
+  "report": [
+   "实际参加训练：音色 1198 条、语气 1198 条（一共 1198 条）。",
+   "英文：691 句里的英文这次也参加了训练（一共 8091 个英文音素）。",
+   "用时（实测）：处理文字和提取特征 0.1 分钟、语气每轮 2138 秒。"
+  ],
+  "pack": {
+   "kind": "models",
+   "files": 1301,
+   "bytes": 5319659520,
+   "seconds": 24.8,
+   "parts": 3
   }
  }
 ]
