@@ -37,6 +37,8 @@ permissions:
 # （12-11：11-25 那次练到音色第 6 轮时 train-4 下载得不全、接力断了，存的进度也已经过期，修好下载核对以后从头再练）
 # （12-12：48872361503 已练完音色 8/8 轮 + 语气 4/20 轮，train-5 续训 GPT 撞上 PyTorch 2.7 默认 weights_only=True；
 #  修好以后通过 续跑.txt 直接从 state-4 接着练完剩下的 16 轮语气）
+# （12-13：49050009684 已 100% 练完 8/8 音色 + 20/20 语气并产出 models-warm，但 eval1 未写 !cancelled() 被隐式 success() 跳过；
+#  修好 eval1/eval2 的触发条件，直接从 49050009684 的 models-warm 跑两轮打分与汇总）
 concurrency:
   group: train-real-${{ github.ref }}
   cancel-in-progress: true
@@ -88,6 +90,7 @@ jobs:
 
   train-1:
     needs: prep
+    if: needs.prep.outputs.resume_art != 'models-warm'
     runs-on: ubuntu-latest
     timeout-minutes: 355
     outputs:
@@ -723,8 +726,8 @@ jobs:
         run: (python "$EXP" progress --variant "$VARIANT" --out "$OUT" --job train-12 && bash "$CI_SH" commit "记录：训练实测 train-12（GitHub 自动运行）" "$OUT") || echo "::warning::进度没能提交"
 
   warm:
-    needs: [train-1, train-2, train-3, train-4, train-5, train-6, train-7, train-8, train-9, train-10, train-11, train-12]
-    if: ${{ !cancelled() && contains(needs.*.outputs.done, 'true') }}
+    needs: [prep, train-1, train-2, train-3, train-4, train-5, train-6, train-7, train-8, train-9, train-10, train-11, train-12]
+    if: ${{ !cancelled() && needs.prep.outputs.resume_art != 'models-warm' && contains(needs.*.outputs.done, 'true') }}
     runs-on: ubuntu-latest
     timeout-minutes: 340
     steps:
@@ -761,7 +764,8 @@ jobs:
           if-no-files-found: ignore
 
   eval1:
-    needs: warm
+    needs: [prep, warm]
+    if: ${{ !cancelled() && (needs.warm.result == 'success' || (needs.prep.result == 'success' && needs.prep.outputs.resume_art == 'models-warm')) }}
     runs-on: ubuntu-latest
     timeout-minutes: 355
     strategy:
@@ -776,11 +780,12 @@ jobs:
           python-version: "3.12"
       - run: bash "$CI_SH" gsv-env eval
       - uses: actions/download-artifact@v4
+        if: needs.prep.outputs.resume_art != 'models-warm'
         continue-on-error: true
         with:
           name: models-warm
           path: /mnt/w/dl
-      - run: bash "$CI_SH" fetch models-warm /mnt/w/dl
+      - run: bash "$CI_SH" fetch models-warm /mnt/w/dl "${{ needs.prep.outputs.resume_art == 'models-warm' && needs.prep.outputs.resume_run || '' }}"
         env:
           GH_TOKEN: ${{ github.token }}
       - run: python "$EXP" eval --round 1 --shard ${{ matrix.shard }} --shards 18 --variant "$VARIANT" --restore /mnt/w/dl --drop-restored --eval-out /mnt/w/out/r1 --since "$T0" --budget-min 320
@@ -818,8 +823,8 @@ jobs:
         run: python "$EXP" plan --variant "$VARIANT" --results /mnt/w/res
 
   eval2:
-    needs: plan2
-    if: needs.plan2.outputs.has == 'true'
+    needs: [prep, plan2]
+    if: ${{ !cancelled() && needs.plan2.result == 'success' && needs.plan2.outputs.has == 'true' }}
     runs-on: ubuntu-latest
     timeout-minutes: 355
     strategy:
@@ -833,11 +838,12 @@ jobs:
           python-version: "3.12"
       - run: bash "$CI_SH" gsv-env eval
       - uses: actions/download-artifact@v4
+        if: needs.prep.outputs.resume_art != 'models-warm'
         continue-on-error: true
         with:
           name: models-warm
           path: /mnt/w/dl
-      - run: bash "$CI_SH" fetch models-warm /mnt/w/dl
+      - run: bash "$CI_SH" fetch models-warm /mnt/w/dl "${{ needs.prep.outputs.resume_art == 'models-warm' && needs.prep.outputs.resume_run || '' }}"
         env:
           GH_TOKEN: ${{ github.token }}
       - run: python "$EXP" eval --round 2 --shard ${{ matrix.shard }} --cands "${{ matrix.cands }}" --variant "$VARIANT" --restore /mnt/w/dl --drop-restored --eval-out /mnt/w/out/r2 --since "$T0" --budget-min 320
