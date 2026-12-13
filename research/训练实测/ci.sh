@@ -68,14 +68,26 @@ case "${1:-}" in
   fetch)
     # 核对上一步打包好的状态下载得全不全（train_exp.py verify：每一份都在、字节数和 sha256 都对）；不全就用 gh 重新下载。
     # 11-25 train-4：actions/download-artifact 下载 6.3 GB 的 state-3 时没报错，4 份只下来 3 份，tar 读到一半就断了。
-    name="$2"; dir="$3"
+    # 可选第 4 个参数：从另一次运行的编号下载（续跑时直接从那一次存下的 state-k 接着练）；临时文件放 /mnt/w/_tmp 避免占满根盘。
+    name="$2"; dir="$3"; run_id="${4:-${GITHUB_RUN_ID:-}}"
+    start=0
+    if [ -n "${4:-}" ] && [ "$run_id" != "${GITHUB_RUN_ID:-}" ]; then
+      start=1
+    fi
     for i in 0 1 2 3; do
+      [ "$i" -lt "$start" ] && continue
       if [ "$i" -gt 0 ]; then
-        echo "::warning::$name 下载得不全，第 $i 次重新下载"
-        rm -rf "$dir"; mkdir -p "$dir"
-        if ! gh run download "$GITHUB_RUN_ID" -R "$GITHUB_REPOSITORY" -n "$name" -D "$dir"; then
+        if [ "$start" -eq 1 ] && [ "$i" -eq 1 ]; then
+          echo "从运行 $run_id 下载续跑存档 $name 到 $dir"
+        else
+          echo "::warning::$name 下载得不全，第 $i 次重新下载"
+        fi
+        rm -rf "$dir" /mnt/w/_tmp; mkdir -p "$dir" /mnt/w/_tmp
+        if ! TMPDIR=/mnt/w/_tmp gh run download "$run_id" -R "$GITHUB_REPOSITORY" -n "$name" -D "$dir"; then
+          rm -rf /mnt/w/_tmp
           sleep $((i * 30)); continue
         fi
+        rm -rf /mnt/w/_tmp
       fi
       python research/训练实测/train_exp.py verify --restore "$dir" && exit 0
     done
