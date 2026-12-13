@@ -53,11 +53,17 @@ def test_workflow_file_is_generated_by_the_script():
         if name == "train-1":
             assert steps[i].get("if") == "needs.prep.outputs.resume_run == ''"
             assert 'bash "$CI_SH" fetch "${{ needs.prep.outputs.resume_art || \'prep\' }}" /mnt/w/dl "${{ needs.prep.outputs.resume_run }}"' == steps[i + 1]["run"]
+        elif name in ("eval1", "eval2"):
+            assert steps[i].get("if") == "needs.prep.outputs.resume_art != 'models-warm'", name
+            assert 'bash "$CI_SH" fetch models-warm /mnt/w/dl "${{ needs.prep.outputs.resume_art == \'models-warm\' && needs.prep.outputs.resume_run || \'\' }}"' == steps[i + 1]["run"], name
         else:
             assert steps[i + 1]["run"] == f'bash "$CI_SH" fetch {art} /mnt/w/dl', name
         assert steps[i + 1]["env"]["GH_TOKEN"] == "${{ github.token }}", name
         assert "--restore /mnt/w/dl" in steps[i + 2]["run"], name
     assert set(jobs["prep"]["outputs"]) == {"resume_run", "resume_art"}
+    # 12-13：train-3..12 跳过时，eval1 / plan2 / eval2 都必须写 !cancelled()，否则 GitHub Actions 隐式 success() 会沿依赖链把它们全跳过
+    for name in ("warm", "eval1", "plan2", "eval2", "report"):
+        assert "!cancelled()" in str(jobs[name].get("if", "")), f"{name} 缺少 !cancelled()"
 
 
 def test_verify_pack_catches_missing_or_broken_parts(tmp_path):

@@ -879,6 +879,14 @@ def cmd_eval(ctx: Ctx) -> int:
     info["finished"] = time.strftime("%Y-%m-%d %H:%M:%S")
     info["seconds"] = round(time.time() - started, 1)
     write_json(shard_path, info)
+    # 续跑从 models-warm 起步时 train-1..12 会跳过、没有 log-train-*：由第 1 轮 0 号分片把打包在 models-warm 里的训练记录带给 report
+    if not a.warm and a.round == 1 and a.shard == 0:
+        for fn in ("prep.json", "train_runs.json", "DONE.json"):
+            src_f = ctx.exp / fn
+            if src_f.is_file():
+                dst_f = out / "_exp" / fn
+                dst_f.parent.mkdir(parents=True, exist_ok=True)
+                shutil.copy2(src_f, dst_f)
     # 打分这台机器的日志：只要生成和打分的（训练的日志跟着打包过来了，训练时已经提交过），每个留最后 200 KB
     copy_logs(ctx, out.parent / "日志" / ("打分-准备" if a.warm else f"打分-第{a.round}轮-{a.shard}"),
               names=("voicetwin.log", "gptsovits_api.log"), limit=200_000)
@@ -1186,6 +1194,8 @@ permissions:
 # （12-11：11-25 那次练到音色第 6 轮时 train-4 下载得不全、接力断了，存的进度也已经过期，修好下载核对以后从头再练）
 # （12-12：48872361503 已练完音色 8/8 轮 + 语气 4/20 轮，train-5 续训 GPT 撞上 PyTorch 2.7 默认 weights_only=True；
 #  修好以后通过 续跑.txt 直接从 state-4 接着练完剩下的 16 轮语气）
+# （12-13：49050009684 已 100% 练完 8/8 音色 + 20/20 语气并产出 models-warm，但 eval1 未写 !cancelled() 被隐式 success() 跳过；
+#  修好 eval1/eval2 的触发条件，直接从 49050009684 的 models-warm 跑两轮打分与汇总）
 concurrency:
   group: train-real-${{ github.ref }}
   cancel-in-progress: true
@@ -1240,6 +1250,16 @@ def _fetch_train1_steps() -> List[str]:
             "        env:", "          GH_TOKEN: ${{ github.token }}"]
 
 
+def _fetch_eval_steps() -> List[str]:
+    """eval1 / eval2：正常从本次运行的 models-warm 下载；若 续跑.txt 指定 models-warm，直接从上一次运行下载。"""
+    return ["      - uses: actions/download-artifact@v4",
+            "        if: needs.prep.outputs.resume_art != 'models-warm'",
+            "        continue-on-error: true", "        with:",
+            "          name: models-warm", "          path: /mnt/w/dl",
+            "      - run: bash \"$CI_SH\" fetch models-warm /mnt/w/dl \"${{ needs.prep.outputs.resume_art == 'models-warm' && needs.prep.outputs.resume_run || '' }}\"",
+            "        env:", "          GH_TOKEN: ${{ github.token }}"]
+
+
 def _progress(job: str, cond: str = "always()") -> List[str]:
     return _upload(f"log-{job}", "/mnt/w/vt/exp/*.json", cond=cond, days=10, files=True) + [
         f"      - if: {cond}",
@@ -1269,12 +1289,14 @@ def workflow_yaml() -> str:
           "        run: python \"$EXP\" prep --variant \"$VARIANT\" --pack /mnt/w/pack/prep"] + \
         _upload("prep", "/mnt/w/pack/prep", cond="steps.resume.outputs.resume_run == ''") + \
         _progress("prep", cond="always() && steps.resume.outcome == 'success' && steps.resume.outputs.resume_run == ''") + [""]
-    # 训练：一台接一台
+    # 训练：一台接一台（若 续跑.txt 直接指定 models-warm，则全部跳过训练与准备打分）
     for n in range(1, N_TRAIN + 1):
         prev = "prep" if n == 1 else f"train-{n - 1}"
         art = "prep" if n == 1 else f"state-{n - 1}"
         L += [f"  train-{n}:", f"    needs: {prev}"]
-        if n > 1:
+        if n == 1:
+            L.append("    if: needs.prep.outputs.resume_art != 'models-warm'")
+        else:
             L.append(f"    if: needs.{prev}.outputs.done == 'false'")
         L += ["    runs-on: ubuntu-latest", "    timeout-minutes: 355", "    outputs:",
               "      done: ${{ steps.train.outputs.done }}"] + _steps_head("gsv-env train") + \
@@ -1288,17 +1310,20 @@ def workflow_yaml() -> str:
     trains = ", ".join(f"train-{n}" for n in range(1, N_TRAIN + 1))
     eval_steps = _fetch_steps
     # 准备打分
-    L += ["  warm:", f"    needs: [{trains}]", "    if: ${{ !cancelled() && contains(needs.*.outputs.done, 'true') }}",
+    L += ["  warm:", f"    needs: [prep, {trains}]",
+          "    if: ${{ !cancelled() && needs.prep.outputs.resume_art != 'models-warm' && contains(needs.*.outputs.done, 'true') }}",
           "    runs-on: ubuntu-latest", "    timeout-minutes: 340"] + _steps_head("gsv-env eval") + eval_steps("models") + [
         "      - run: python \"$EXP\" eval --warm --variant \"$VARIANT\" --restore /mnt/w/dl --drop-restored "
         "--pack /mnt/w/pack/warm --eval-out /mnt/w/out/warm --since \"$T0\" --budget-min 300"] + \
         _upload("models-warm", "/mnt/w/pack/warm", days=10) + \
         _upload("eval-warm", "/mnt/w/out", cond="always()", days=10, files=True) + [""]
-    # 两轮打分
+    # 两轮打分（必须写 !cancelled()：GitHub Actions 隐式 success() 会沿依赖链检查被跳过的 train-3..12，导致 eval1/eval2 被误跳过）
     shards = ", ".join(str(i) for i in range(R1_SHARDS))
-    L += ["  eval1:", "    needs: warm", "    runs-on: ubuntu-latest", "    timeout-minutes: 355", "    strategy:",
+    L += ["  eval1:", "    needs: [prep, warm]",
+          "    if: ${{ !cancelled() && (needs.warm.result == 'success' || (needs.prep.result == 'success' && needs.prep.outputs.resume_art == 'models-warm')) }}",
+          "    runs-on: ubuntu-latest", "    timeout-minutes: 355", "    strategy:",
           "      fail-fast: false", "      matrix:", f"        shard: [{shards}]"] + _steps_head("gsv-env eval") + \
-        eval_steps("models-warm") + [
+        _fetch_eval_steps() + [
         "      - run: python \"$EXP\" eval --round 1 --shard ${{ matrix.shard }} --shards " + str(R1_SHARDS) +
         " --variant \"$VARIANT\" --restore /mnt/w/dl --drop-restored --eval-out /mnt/w/out/r1 --since \"$T0\" --budget-min 320"] + \
         _upload("eval-r1-${{ matrix.shard }}", "/mnt/w/out", cond="always()", days=10, files=True) + [""]
@@ -1310,10 +1335,12 @@ def workflow_yaml() -> str:
         "          pattern: eval-r1-*",
         "          merge-multiple: true", "          path: /mnt/w/res",
         "      - id: plan", "        run: python \"$EXP\" plan --variant \"$VARIANT\" --results /mnt/w/res", ""]
-    L += ["  eval2:", "    needs: plan2", "    if: needs.plan2.outputs.has == 'true'", "    runs-on: ubuntu-latest",
+    L += ["  eval2:", "    needs: [prep, plan2]",
+          "    if: ${{ !cancelled() && needs.plan2.result == 'success' && needs.plan2.outputs.has == 'true' }}",
+          "    runs-on: ubuntu-latest",
           "    timeout-minutes: 355", "    strategy:", "      fail-fast: false",
           "      matrix: ${{ fromJSON(needs.plan2.outputs.matrix) }}"] + _steps_head("gsv-env eval") + \
-        eval_steps("models-warm") + [
+        _fetch_eval_steps() + [
         "      - run: python \"$EXP\" eval --round 2 --shard ${{ matrix.shard }} --cands \"${{ matrix.cands }}\" "
         "--variant \"$VARIANT\" --restore /mnt/w/dl --drop-restored --eval-out /mnt/w/out/r2 --since \"$T0\" --budget-min 320"] + \
         _upload("eval-r2-${{ matrix.shard }}", "/mnt/w/out", cond="always()", days=10, files=True) + [""]
