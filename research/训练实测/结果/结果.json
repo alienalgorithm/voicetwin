@@ -1,7 +1,7 @@
 {
  "variant": "default",
  "variant_note": "和老师的 8 GB 显卡上程序的默认练法一样：音色 V5 LoRA 每批 1 条、8 轮；语气 GPT 每批 4 条、20 轮（处理器上是全精度，程序会把填的每批数量减半，所以填 8；只练 V5 时「每批数量」也会用在音色 LoRA 上，所以 LoRA 明确写 1 条）",
- "made": "2026-12-13 08:42:17",
+ "made": "2026-12-13 09:38:48",
  "prep": {
   "counts": {
    "total": 1221,
@@ -351,7 +351,21 @@
     "error": null
    }
   ],
-  "eval_shards": [],
+  "eval_shards": [
+   {
+    "round": 0,
+    "shard": 0,
+    "cands": [
+     "s8-g20"
+    ],
+    "load_seconds": 2198.1,
+    "seconds": 2659.9,
+    "asr": {
+     "zh": "paraformer",
+     "en": "whisper-small"
+    }
+   }
+  ],
   "lora_epoch_seconds_median": 4480.5,
   "lora_epoch_seconds_n": 4,
   "gpt_epoch_seconds_median": 1469.6,
