@@ -50,9 +50,14 @@ def test_workflow_file_is_generated_by_the_script():
         i = next(k for k, s in enumerate(steps) if str(s.get("uses", "")).startswith("actions/download-artifact"))
         assert steps[i].get("continue-on-error") is True, name
         art = steps[i]["with"]["name"]
-        assert steps[i + 1]["run"] == f'bash "$CI_SH" fetch {art} /mnt/w/dl', name
+        if name == "train-1":
+            assert steps[i].get("if") == "needs.prep.outputs.resume_run == ''"
+            assert 'bash "$CI_SH" fetch "${{ needs.prep.outputs.resume_art || \'prep\' }}" /mnt/w/dl "${{ needs.prep.outputs.resume_run }}"' == steps[i + 1]["run"]
+        else:
+            assert steps[i + 1]["run"] == f'bash "$CI_SH" fetch {art} /mnt/w/dl', name
         assert steps[i + 1]["env"]["GH_TOKEN"] == "${{ github.token }}", name
         assert "--restore /mnt/w/dl" in steps[i + 2]["run"], name
+    assert set(jobs["prep"]["outputs"]) == {"resume_run", "resume_art"}
 
 
 def test_verify_pack_catches_missing_or_broken_parts(tmp_path):
@@ -264,3 +269,43 @@ def test_prep_train_resume_eval_report(tmp_path, monkeypatch):
     assert len(ranked) >= 5 and ranked[0]["名次"] == 1 and data["done"]["epochs"] == {"lora": 3, "gpt": 4}
     md = (tmp_path / "out" / "结果.md").read_text(encoding="utf-8")
     assert "| 1 |" in md and "train-1" in md and "按 id 对上" in md
+
+
+def test_resume_config_and_torch_weights_only_env(tmp_path, monkeypatch):
+    """12-12：train-5 续训语气 GPT 时，PyTorch 2.7 默认 weights_only=True 拦住了 Lightning 断点里的 pathlib.PosixPath；
+    核对 GPTSoVITSBackend.env() 显式设 TORCH_FORCE_NO_WEIGHTS_ONLY_LOAD=1 并去掉冲突变量，同时核对续跑配置解析。"""
+    from voicetwin import workflows as wf
+    from voicetwin.backends.gptsovits import GPTSoVITSBackend
+    from voicetwin.config import load_config
+
+    exp = _load()
+    f = tmp_path / "续跑.txt"
+    f.write_text("# 注释\n运行编号：48872361503\n续跑存档：state-4\n训练方式：default\n", encoding="utf-8")
+    assert exp.resolve_resume("default", resume_file=f) == ("48872361503", "state-4")
+    assert exp.resolve_resume("lora16", resume_file=f) == ("", "")           # 不同训练方式不误用
+    assert exp.resolve_resume("lora16", "12345", "state-2", resume_file=f) == ("12345", "state-2")  # 手动参数优先
+    f.write_text("# 留空就是从头练\n运行编号：\n续跑存档：\n", encoding="utf-8")
+    assert exp.resolve_resume("default", resume_file=f) == ("", "")
+    with pytest.raises(SystemExit):
+        exp.resolve_resume("default", "abc", "state-4", resume_file=f)
+    with pytest.raises(SystemExit):
+        exp.resolve_resume("default", "12345", "../bad", resume_file=f)
+    out_file = tmp_path / "gh_out.txt"
+    monkeypatch.setenv("GITHUB_OUTPUT", str(out_file))
+    f.write_text("运行编号：48872361503\n续跑存档：state-4\n", encoding="utf-8")
+    assert exp.main(["resume-info", "--variant", "default", "--resume-file", str(f)]) == 0
+    txt = out_file.read_text(encoding="utf-8")
+    assert "resume_run=48872361503\n" in txt and "resume_art=state-4\n" in txt
+    # 仓库里实际的 续跑.txt 能被解析
+    r_run, r_art = exp.resolve_resume("default")
+    assert r_run == "" or (r_run.isdigit() and r_art)
+
+    # GPT-SoVITS 子进程环境必须打开 TORCH_FORCE_NO_WEIGHTS_ONLY_LOAD=1，且不能与 TORCH_FORCE_WEIGHTS_ONLY_LOAD 同时存在
+    monkeypatch.setenv("TORCH_FORCE_WEIGHTS_ONLY_LOAD", "1")
+    cfg = load_config(overrides={"workspace": str(tmp_path / "ws"),
+                                 "backends": {"gptsovits": {"root": str(tmp_path / "gsv")}}}, user_config=False)
+    (tmp_path / "gsv").mkdir()
+    proj = wf.open_project(cfg, "test")
+    env = GPTSoVITSBackend(cfg, proj).env()
+    assert env.get("TORCH_FORCE_NO_WEIGHTS_ONLY_LOAD") == "1"
+    assert "TORCH_FORCE_WEIGHTS_ONLY_LOAD" not in env

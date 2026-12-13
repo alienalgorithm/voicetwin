@@ -1946,7 +1946,12 @@ class GPTSoVITSBackend(Backend):
             "is_half": str(self.is_half),
             "no_proxy": "localhost, 127.0.0.1, ::1",
             "KMP_DUPLICATE_LIB_OK": "TRUE",
+            # PyTorch 2.6+ 默认 torch.load(weights_only=True)，会拦住 Lightning 2.6.5 断点续训
+            # （官方 s1_train.py 调 trainer.fit(..., ckpt_path=...) 未传 weights_only=False，
+            # 12-12 train-5 续训 GPT 第 5 轮时因 pathlib.PosixPath 报错）。子进程只加载官方底模和本机自己存的断点。
+            "TORCH_FORCE_NO_WEIGHTS_ONLY_LOAD": "1",
         })
+        env.pop("TORCH_FORCE_WEIGHTS_ONLY_LOAD", None)
         env.pop("all_proxy", None)
         env.pop("ALL_PROXY", None)
         if extra:

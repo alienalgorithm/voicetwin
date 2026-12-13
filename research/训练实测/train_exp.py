@@ -52,6 +52,7 @@ sys.path.insert(0, str(ROOT))
 
 TEXTS = HERE / "逐句文字.json"
 URLS = HERE / "录音.txt"
+RESUME_FILE = HERE / "续跑.txt"
 #: 以前转录时每个录音的字节数和 sha256（切片 id 里有录音的「绝对路径 + 字节数」，文件不对 id 就对不上）
 RUN_INFOS = [ROOT / "research/新录音转录/结果/运行信息.json"] + sorted(
     (ROOT / "research/新录音转录/以前的课/结果").glob("*/运行信息.json"))
@@ -612,7 +613,11 @@ def cmd_train(ctx: Ctx) -> int:
     runs = read_json(ctx.exp / "train_runs.json", []) or []
     hist = read_json(ctx.exp / "epoch_seconds.json", {}) or {}
     before = _weight_epochs(ctx, backend)
-    rec: Dict[str, Any] = {"job": a.job or f"train-{len(runs) + 1}", "variant": ctx.variant,
+    seen_jobs = {r.get("job") for r in runs if isinstance(r, dict)}
+    job_name = a.job or f"train-{len(runs) + 1}"
+    if job_name in seen_jobs:
+        job_name = f"train-{len(runs) + 1}"
+    rec: Dict[str, Any] = {"job": job_name, "variant": ctx.variant,
                            "started": time.strftime("%Y-%m-%d %H:%M:%S", time.localtime(started)),
                            "job_started": time.strftime("%Y-%m-%d %H:%M:%S", time.localtime(since)),
                            "budget_min": float(a.budget_min), "restore": restored, "plan": plan.get("summary"),
@@ -1094,6 +1099,49 @@ def copy_logs(ctx: Ctx, dst: Path, names: Optional[Tuple[str, ...]] = None, limi
             (dst / p.name).write_bytes(p.read_bytes()[-limit:])
 
 
+def parse_resume_file(path: Optional[Path] = None, variant: str = "default") -> Tuple[str, str]:
+    """从 续跑.txt 读续跑设置（运行编号、续跑存档、可选训练方式）。文件不存在、留空或训练方式不匹配时返回 ("", "")。"""
+    p = Path(path) if path is not None else RESUME_FILE
+    if not p.is_file():
+        return "", ""
+    run_id, art, want_var = "", "", "default"
+    for raw in p.read_text(encoding="utf-8").splitlines():
+        line = raw.split("#", 1)[0].strip()
+        if not line:
+            continue
+        m = re.match(r"^([^:：]+)[:：]\s*(.*)$", line)
+        if not m:
+            continue
+        k, v = m.group(1).strip().lower(), m.group(2).strip()
+        if k in ("运行编号", "run", "resume_run"):
+            run_id = v
+        elif k in ("续跑存档", "存档", "artifact", "art", "resume_art"):
+            art = v
+        elif k in ("训练方式", "variant"):
+            want_var = v or "default"
+    if not run_id or want_var != variant:
+        return "", ""
+    if not run_id.isdigit():
+        raise SystemExit(f"续跑运行编号必须是数字：{run_id!r}")
+    if not art or not re.fullmatch(r"[A-Za-z0-9._-]+", art):
+        raise SystemExit(f"续跑存档名字不对：{art!r}（例：state-4）")
+    return run_id, art
+
+
+def resolve_resume(variant: str = "default", resume_run: str = "", resume_art: str = "",
+                   resume_file: Optional[Path] = None) -> Tuple[str, str]:
+    """优先用手动传入的 resume_run / resume_art，否则读 续跑.txt。"""
+    run_id = str(resume_run or "").strip()
+    art = str(resume_art or "").strip()
+    if run_id:
+        if not run_id.isdigit():
+            raise SystemExit(f"resume_run 必须是数字：{run_id!r}")
+        if not art or not re.fullmatch(r"[A-Za-z0-9._-]+", art):
+            raise SystemExit(f"resume_art 不能为空且只能包含字母数字点横杠：{art!r}（例：state-4）")
+        return run_id, art
+    return parse_resume_file(resume_file, variant=variant)
+
+
 # ============================================================================ GitHub 工作流
 #: 训练最多接几台机器（估计 7~8 台就练完；多写几台不花时间：练完以后后面的都跳过）
 N_TRAIN = 12
@@ -1109,13 +1157,19 @@ WF_HEAD = """name: train-real
 # 一台机器最多 6 小时，所以：准备素材 → 训练（一台接一台：快到时间就在存完一轮以后停下、打包，下一台接着练；
 # 练完写 DONE.json，后面的跳过）→ 准备打分（下载声纹模型、整理参考录音库、校准，试生成一句）→ 第一轮打分（几台同时）→
 # 第二轮（按第一轮的排名定：cfg_rate、补一个轮数）→ 汇总，提交到 research/训练实测/结果/。
-# 每一步结束时把进度和日志提交到结果文件夹（边做边备份）。
+# 每一步结束时把进度和日志提交到结果文件夹（边做边备份）。支持通过 续跑.txt 或手动参数从上次未完成的 state-k 接着练。
 on:
   workflow_dispatch:
     inputs:
       variant:
         description: "训练方式：default / app_cpu / lora16 / rank64（见 train_exp.py 的 VARIANTS）"
         default: default
+      resume_run:
+        description: "可选：从上一次未完成的运行编号接着练（例：48872361503）；留空按 续跑.txt"
+        default: ""
+      resume_art:
+        description: "可选：续跑用的存档名（例：state-4）；和 resume_run 一起填"
+        default: ""
   push:
     branches: ["claude/**"]
     paths:
@@ -1127,9 +1181,11 @@ permissions:
   contents: write
   actions: read
 
-# 一次要跑一两天。只有改了这三个文件才会触发（别的推送不会）；触发了就是有意从头再练：新的一次取消正在跑的
+# 一次要跑一两天。只有改了这三个文件才会触发（别的推送不会）；触发了就是有意重跑或续跑：新的一次取消正在跑的
 # （11-24：训练用的文字处理改了——英文后面的「，」「、」不再被丢掉——要用新代码重练）
 # （12-11：11-25 那次练到音色第 6 轮时 train-4 下载得不全、接力断了，存的进度也已经过期，修好下载核对以后从头再练）
+# （12-12：48872361503 已练完音色 8/8 轮 + 语气 4/20 轮，train-5 续训 GPT 撞上 PyTorch 2.7 默认 weights_only=True；
+#  修好以后通过 续跑.txt 直接从 state-4 接着练完剩下的 16 轮语气）
 concurrency:
   group: train-real-${{ github.ref }}
   cancel-in-progress: true
@@ -1174,9 +1230,19 @@ def _fetch_steps(art: str) -> List[str]:
             "          GH_TOKEN: ${{ github.token }}"]
 
 
-def _progress(job: str) -> List[str]:
-    return _upload(f"log-{job}", "/mnt/w/vt/exp/*.json", cond="always()", days=10, files=True) + [
-        "      - if: always()",
+def _fetch_train1_steps() -> List[str]:
+    """train-1：正常从本次运行的 prep 下载；续跑时跳过 download-artifact，由 ci.sh fetch 直接从上一次运行下载。"""
+    return ["      - uses: actions/download-artifact@v4",
+            "        if: needs.prep.outputs.resume_run == ''",
+            "        continue-on-error: true", "        with:",
+            "          name: prep", "          path: /mnt/w/dl",
+            "      - run: bash \"$CI_SH\" fetch \"${{ needs.prep.outputs.resume_art || 'prep' }}\" /mnt/w/dl \"${{ needs.prep.outputs.resume_run }}\"",
+            "        env:", "          GH_TOKEN: ${{ github.token }}"]
+
+
+def _progress(job: str, cond: str = "always()") -> List[str]:
+    return _upload(f"log-{job}", "/mnt/w/vt/exp/*.json", cond=cond, days=10, files=True) + [
+        f"      - if: {cond}",
         # 提交进度不能让这一步算失败（不然后面的训练就不接着做了）
         f"        run: (python \"$EXP\" progress --variant \"$VARIANT\" --out \"$OUT\" --job {job} && "
         f"bash \"$CI_SH\" commit \"记录：训练实测 {job}（GitHub 自动运行）\" \"$OUT\") || echo \"::warning::进度没能提交\""]
@@ -1184,10 +1250,25 @@ def _progress(job: str) -> List[str]:
 
 def workflow_yaml() -> str:
     L: List[str] = []
-    # 准备素材
-    L += ["  prep:", "    runs-on: ubuntu-latest", "    timeout-minutes: 240"] + _steps_head("prep-env") + [
-        "      - run: python \"$EXP\" prep --variant \"$VARIANT\" --pack /mnt/w/pack/prep"] + \
-        _upload("prep", "/mnt/w/pack/prep") + _progress("prep") + [""]
+    # 准备素材（如果 续跑.txt 或手动参数指定了上次未完成的运行编号，这里跳过准备直接输出续跑信息）
+    L += ["  prep:", "    runs-on: ubuntu-latest", "    timeout-minutes: 240",
+          "    outputs:",
+          "      resume_run: ${{ steps.resume.outputs.resume_run }}",
+          "      resume_art: ${{ steps.resume.outputs.resume_art }}",
+          "    steps:",
+          "      - run: echo \"T0=$(date +%s)\" >> \"$GITHUB_ENV\"",
+          "      - uses: actions/checkout@v4",
+          "      - uses: actions/setup-python@v5",
+          "        with:",
+          "          python-version: \"3.12\"",
+          "      - id: resume",
+          "        run: python \"$EXP\" resume-info --variant \"$VARIANT\" --resume-run \"${{ inputs.resume_run }}\" --resume-art \"${{ inputs.resume_art }}\"",
+          "      - if: steps.resume.outputs.resume_run == ''",
+          "        run: bash \"$CI_SH\" prep-env",
+          "      - if: steps.resume.outputs.resume_run == ''",
+          "        run: python \"$EXP\" prep --variant \"$VARIANT\" --pack /mnt/w/pack/prep"] + \
+        _upload("prep", "/mnt/w/pack/prep", cond="steps.resume.outputs.resume_run == ''") + \
+        _progress("prep", cond="always() && steps.resume.outcome == 'success' && steps.resume.outputs.resume_run == ''") + [""]
     # 训练：一台接一台
     for n in range(1, N_TRAIN + 1):
         prev = "prep" if n == 1 else f"train-{n - 1}"
@@ -1196,7 +1277,8 @@ def workflow_yaml() -> str:
         if n > 1:
             L.append(f"    if: needs.{prev}.outputs.done == 'false'")
         L += ["    runs-on: ubuntu-latest", "    timeout-minutes: 355", "    outputs:",
-              "      done: ${{ steps.train.outputs.done }}"] + _steps_head("gsv-env train") + _fetch_steps(art) + [
+              "      done: ${{ steps.train.outputs.done }}"] + _steps_head("gsv-env train") + \
+            (_fetch_train1_steps() if n == 1 else _fetch_steps(art)) + [
             "      - id: train",
             f"        run: python \"$EXP\" train --variant \"$VARIANT\" --job train-{n} --restore /mnt/w/dl --drop-restored "
             "--pack /mnt/w/pack --since \"$T0\" --budget-min 300"] + \
@@ -1251,7 +1333,7 @@ def workflow_yaml() -> str:
 def main(argv: Optional[List[str]] = None) -> int:
     ap = argparse.ArgumentParser(description=__doc__, formatter_class=argparse.RawDescriptionHelpFormatter)
     ap.add_argument("cmd", choices=["prep", "train", "eval", "plan", "report", "progress", "pack", "unpack", "verify",
-                                    "workflow"])
+                                    "resume-info", "workflow"])
     ap.add_argument("--work", default="/mnt/w/vt", help="工作文件夹（声音分身的 workspace 和这个实验的记录）")
     ap.add_argument("--gsv", default="", help="GPT-SoVITS 整合包解压出来的文件夹（默认环境变量 GSV 或 /mnt/w/g/GPT-SoVITS-*）")
     ap.add_argument("--sv-dir", default="/mnt/w/sv", help="声纹模型放在哪里")
@@ -1282,11 +1364,24 @@ def main(argv: Optional[List[str]] = None) -> int:
     # plan / report
     ap.add_argument("--results", default="", help="打分结果（各个分片的 JSON）在哪个文件夹")
     ap.add_argument("--plan-out", default="")
-    # pack / unpack
+    # pack / unpack / resume-info
     ap.add_argument("--kind", default="state", choices=["prep", "state", "models"])
+    ap.add_argument("--resume-run", default="", help="续跑：上一次未完成的运行编号")
+    ap.add_argument("--resume-art", default="", help="续跑：上一次未完成的存档名（例：state-4）")
+    ap.add_argument("--resume-file", default="", help="（本机检查用）续跑配置文件路径")
     a = ap.parse_args(argv)
     if a.cmd == "workflow":
         sys.stdout.write(workflow_yaml())
+        return 0
+    if a.cmd == "resume-info":
+        r_run, r_art = resolve_resume(a.variant, a.resume_run, a.resume_art,
+                                      Path(a.resume_file) if a.resume_file else None)
+        gh_output("resume_run", r_run)
+        gh_output("resume_art", r_art)
+        if r_run:
+            log(f"续跑模式：直接从运行 {r_run} 的存档 {r_art} 接着练（跳过准备素材）")
+        else:
+            log("从头运行：先准备素材再训练")
         return 0
     if a.cmd == "verify":   # ci.sh fetch 用：下载下来的打包状态全不全（0 = 全）
         parts, _man, problems = verify_pack(Path(a.restore))

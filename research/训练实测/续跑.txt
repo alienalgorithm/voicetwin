@@ -1,0 +1,7 @@
+# 从上一次没练完的 GitHub 运行接着练（留空或删掉数字就是从头练）。
+# 2026-12-12：48872361503 已练完音色 8/8 轮 + 语气 4/20 轮（state-4 保留至 2026-12-16 12:58 UTC），
+# train-5 续训语气 GPT 时撞上 PyTorch 2.7 默认 weights_only=True（Lightning 断点里有 pathlib.PosixPath）。
+# 修好以后直接从 state-4 接着练完剩下的 16 轮语气，再跑两轮真声实测打分。
+运行编号：48872361503
+续跑存档：state-4
+训练方式：default
