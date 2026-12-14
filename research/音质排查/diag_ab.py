@@ -3,18 +3,17 @@
 复用训练实测 49050009684 的 models-warm（不重新训练），用老师第一段国考讲稿的前两句，
 同时对比 12 组：音色 LoRA 轮数（0/1/2/8）、cfg_rate（0.7/1.0/1.3）、参考录音（0007 旧课 vs 1.wav 新棚录）
 以及非扩散架构 v2ProPlus 底模 + 老师练好的 20 轮语气 GPT。
-同时输出 4-10 kHz 频段能量差、声纹「像你本人 %」与识别校验，并打包真实音频供盲听。
+同时输出 4-10 kHz 频段能量差、声纹「像你本人 %」与预处理核查，并打包真实音频供盲听。
 """
 
 from __future__ import annotations
 
 import argparse
 import json
-import os
 import sys
 import time
 from pathlib import Path
-from typing import Any, Dict, List, Optional, Tuple
+from typing import Any, Dict, List
 
 import numpy as np
 import soundfile as sf
@@ -86,7 +85,6 @@ def pick_ref(project: Any, mode: str) -> Dict[str, Any]:
         for e in entries:
             if str(e.get("id", "")).startswith("0007_"):
                 return e
-    # mode == "new": pick a clean 5~8.5s pure/mostly-zh clip from 1.wav or 001.1.1.1.-.wav
     cands = [
         e for e in entries
         if (str(e.get("id", "")).startswith("1_") or str(e.get("id", "")).startswith("001_1_1_1"))
@@ -135,10 +133,7 @@ def cmd_run(a: argparse.Namespace) -> int:
     ws_dir = Path(layout["work"]) / "workspace"
 
     infer_cfg: Dict[str, Any] = {"sample_steps": v["steps"]}
-    if v["cfg"] is not None:
-        infer_cfg["cfg_rate"] = float(v["cfg"])
-    else:
-        infer_cfg["cfg_rate"] = "auto"
+    infer_cfg["cfg_rate"] = float(v["cfg"]) if v["cfg"] is not None else "auto"
 
     cfg = load_config(
         overrides={
@@ -163,7 +158,6 @@ def cmd_run(a: argparse.Namespace) -> int:
     backend = get_backend("gptsovits", cfg, project)
     judge = SimilarityJudge.for_project(cfg, project)
 
-    # Save sources.json + reference audio spectral audit on runner 01
     audit: Dict[str, Any] = {}
     if v["id"] == "01_s8_c13_oldref":
         src_json = project.root / "sources.json"
@@ -176,7 +170,7 @@ def cmd_run(a: argparse.Namespace) -> int:
         for tag in ("old", "new"):
             re_entry = pick_ref(project, tag)
             rp = project.abspath(re_entry["path"])
-            rx, rsr = load_audio(rp, target_sr=None)
+            rx, rsr = load_audio(rp)
             audit[f"ref_{tag}"] = {
                 "id": re_entry["id"],
                 "text": re_entry["text"],
@@ -228,19 +222,21 @@ def cmd_run(a: argparse.Namespace) -> int:
             t1 = time.time()
             backend.synthesize(req, wpath)
             sec = round(time.time() - t1, 1)
-            x, sr = load_audio(wpath, target_sr=None)
+            x, sr = load_audio(wpath)
             x = trim_silence(x, sr)
             x = normalize_lufs(x, sr, -22.0)
             out_sr = sr
             pieces.append(x)
-            sc = judge.score(x, sr) if judge and judge.available else None
+            sc = judge.judge(x, sr) if judge and judge.available else {}
             seg_info.append({
                 "index": idx,
                 "text": text,
                 "sec": sec,
                 "dur": round(len(x) / sr, 2),
-                "pct": round(float(sc.percent), 1) if sc and sc.percent is not None else None,
-                "sim": round(float(sc.similarity), 4) if sc and sc.similarity is not None else None,
+                "pct": sc.get("pct"),
+                "pcts": sc.get("pcts"),
+                "sim": sc.get("sim"),
+                "sims": sc.get("sims"),
                 "bands": band_profile(x, sr),
             })
             wpath.unlink(missing_ok=True)
@@ -253,6 +249,7 @@ def cmd_run(a: argparse.Namespace) -> int:
     wav_out = out / f"{v['id']}.wav"
     sf.write(wav_out, full, out_sr, subtype="PCM_16")
 
+    pcts_ok = [float(s["pct"]) for s in seg_info if s.get("pct") is not None]
     res = {
         "id": v["id"],
         "desc": v["desc"],
@@ -267,7 +264,7 @@ def cmd_run(a: argparse.Namespace) -> int:
         "sr": out_sr,
         "total_sec": round(time.time() - t0, 1),
         "bands": band_profile(full, out_sr),
-        "mean_pct": round(float(np.mean([s["pct"] for s in seg_info if s["pct"] is not None])), 1),
+        "mean_pct": round(float(np.mean(pcts_ok)), 1) if pcts_ok else None,
         "segments": seg_info,
         "audit": audit,
     }
@@ -281,7 +278,6 @@ def cmd_collect(a: argparse.Namespace) -> int:
     out.mkdir(parents=True, exist_ok=True)
     rows: List[Dict[str, Any]] = []
     audit: Dict[str, Any] = {}
-    wavs: List[Path] = []
     for jf in sorted(src.rglob("*.json")):
         d = json.loads(jf.read_text(encoding="utf-8"))
         rows.append(d)
@@ -290,7 +286,6 @@ def cmd_collect(a: argparse.Namespace) -> int:
     for wf in sorted(src.rglob("*.wav")):
         dst = out / wf.name
         dst.write_bytes(wf.read_bytes())
-        wavs.append(dst)
 
     rows.sort(key=lambda r: r["id"])
     ref_new_4_10 = ((audit.get("ref_new") or {}).get("bands") or {}).get("4_10k")
