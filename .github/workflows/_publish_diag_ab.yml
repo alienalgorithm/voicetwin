@@ -1,0 +1,80 @@
+name: _publish_diag_ab
+
+on:
+  push:
+    branches: [claude/gsv-v5]
+    paths:
+      - ".github/workflows/_publish_diag_ab.yml"
+
+permissions:
+  contents: write
+  actions: read
+
+env:
+  GH_TOKEN: ${{ github.token }}
+
+jobs:
+  publish:
+    runs-on: ubuntu-latest
+    timeout-minutes: 15
+    steps:
+      - uses: actions/checkout@v4
+      - name: Download 12 A/B artifacts from run 49216693662
+        run: |
+          mkdir -p /tmp/art /tmp/final
+          gh run download 49216693662 -R alienalgorithm/voicetwin -D /tmp/art
+      - name: Summarize (pure stdlib)
+        shell: python3 {0}
+        run: |
+          import json
+          from pathlib import Path
+
+          src = Path("/tmp/art")
+          out = Path("/tmp/final")
+          rows = []
+          audit = {}
+          for jf in sorted(src.rglob("*.json")):
+              d = json.loads(jf.read_text(encoding="utf-8"))
+              rows.append(d)
+              if d.get("audit"):
+                  audit = d["audit"]
+          for wf in sorted(src.rglob("*.wav")):
+              (out / wf.name).write_bytes(wf.read_bytes())
+
+          rows.sort(key=lambda r: r["id"])
+          ref_new_4_10 = ((audit.get("ref_new") or {}).get("bands") or {}).get("4_10k")
+          ref_old_4_10 = ((audit.get("ref_old") or {}).get("bands") or {}).get("4_10k")
+
+          lines = [
+              "# 音质排查 A/B 实测报告（定位「电音/机器人感」来源）",
+              "",
+              f"- 参考录音 4–10 kHz 基准：新棚录 `1.wav` = `{ref_new_4_10}` dB；旧课 `0007` = `{ref_old_4_10}` dB",
+              "",
+              "| 编号 | 说明 | 像你本人 | 采样率 | 4–10kHz (dB) | 5–7kHz (dB) | 10–16kHz (dB) | 相比新棚录 4–10k 差值 |",
+              "|---|---|---:|---:|---:|---:|---:|---:|",
+          ]
+          for r in rows:
+              b = r.get("bands") or {}
+              diff = f"{b.get('4_10k', 0) - ref_new_4_10:+.1f}" if ref_new_4_10 is not None and "4_10k" in b else "—"
+              lines.append(
+                  f"| `{r['id']}` | {r['desc']} | {r.get('mean_pct')}% | {r.get('sr')} | "
+                  f"{b.get('4_10k')} | {b.get('5_7k')} | {b.get('10_16k')} | {diff} |"
+              )
+          if audit:
+              lines += ["", "## 参考录音与预处理核查", "", "```json", json.dumps(audit, ensure_ascii=False, indent=2), "```"]
+          (out / "summary.md").write_text("\n".join(lines) + "\n", encoding="utf-8")
+          (out / "all_results.json").write_text(json.dumps({"rows": rows, "audit": audit}, ensure_ascii=False, indent=2), encoding="utf-8")
+          print("\n".join(lines), flush=True)
+      - name: Create Release diag-ab-1
+        run: |
+          TAG="diag-ab-1"
+          i=1
+          while gh release view "$TAG" -R alienalgorithm/voicetwin >/dev/null 2>&1; do
+            i=$((i + 1))
+            TAG="diag-ab-$i"
+          done
+          gh release create "$TAG" /tmp/final/*.wav /tmp/final/all_results.json /tmp/final/summary.md \
+            -R alienalgorithm/voicetwin \
+            --title "音质排查 A/B 试听对比 $TAG" \
+            --notes-file /tmp/final/summary.md \
+            --prerelease --target "${{ github.sha }}"
