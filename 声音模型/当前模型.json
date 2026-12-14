@@ -1,0 +1,22 @@
+{
+ "tag": "voice-model-1",
+ "made": "2026-12-14 02:17:55",
+ "candidate": "s8-g20",
+ "cfg_rate": null,
+ "bytes": 2009753600,
+ "parts": 2,
+ "train_run": "49050009684",
+ "calibration": {
+  "calibrated": true,
+  "speed": {
+   "zh": 1.0
+  },
+  "weights_adopted": false,
+  "weights_version": "default",
+  "weights_gain": -0.019,
+  "audition_refs": 24,
+  "audition_items": 6,
+  "ref_prior_version": "aud-dda5801b35",
+  "beautify_s_star": 0.5
+ }
+}
