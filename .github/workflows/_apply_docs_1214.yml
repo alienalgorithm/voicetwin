@@ -1,0 +1,99 @@
+name: _apply_docs_1214
+
+on:
+  push:
+    branches: [claude/gsv-v5]
+    paths:
+      - ".github/workflows/_apply_docs_1214.yml"
+
+permissions:
+  contents: write
+
+jobs:
+  apply:
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v4
+        with:
+          ref: claude/gsv-v5
+          fetch-depth: 0
+      - name: Update timeline and dev log
+        shell: python3 {0}
+        run: |
+          from pathlib import Path
+          import difflib
+
+          tl_path = Path("research/时间线.md")
+          tl_orig = tl_path.read_text(encoding="utf-8")
+          tl = tl_orig
+
+          row_target = "| v18.5 | 10-03 17:33 | 上传逐字稿 + 文字校正 →「📝 一键全部文字校正」（每批素材只能用一次）、下载改好的文字（txt）；坚决不能有任何 bug → 全面找 bug（三轮、七十多个问题） | [v18.5](https://github.com/AlienCodes/literate-enigma/releases/tag/v18.5) |\n"
+          row_add = (
+              "| v18.6 | 10-04 14:12 | 「一模一样」默认档、中英文一起训练、四项评分挑模型、母本优先、第四轮找 bug、一页纸《快速上手》 | [v18.6](https://github.com/AlienCodes/literate-enigma/releases/tag/v18.6) |\n"
+              "| voice-model-1 | 12-14 10:19 | 老师 1198 句真实录音 V5 完整训练（音色 8/8 + 语气 20/20）+ 20 机并行「一模一样」完整校准 + 公开声音模型 Release（选定实测最优 `s8-g20`） | [voice-model-1](https://github.com/alienalgorithm/voicetwin/releases/tag/voice-model-1) |\n"
+          )
+          if "| voice-model-1 |" not in tl:
+              assert row_target in tl, "row_target not found"
+              tl = tl.replace(row_target, row_target + row_add, 1)
+
+          sec_target = "\n## 附录 A：全部\"失败 → 原因 → 解决\"汇总"
+          sec_add = """
+          ## 二十九、2026-12-13 晚 – 12-14 上午 — 100% 真实打分选定最优 `s8-g20`；20 机完整「一模一样」校准并公开发布 `voice-model-1`
+
+          - **100% 真实留出集打分全部完成（`train-real` #6，run `49135349289`）**：
+            - 从 `49050009684` 产出的 5.49 GB `models-warm` 直接无缝接续（0 秒重训、0 秒重做准备），**18 / 18 台**第一轮并行分片（`eval1`）+ `plan2` + `eval2` + `report` 全部绿灯通过，全部结果自动提交至 `research/训练实测/结果/`（`结果.md`、`结果.json` 与 19 份 `逐个候选/*.json`）。
+            - 在老师 **20 句未参加训练的真实录音**（6 句纯中文 + 14 句中英混合，单句只生成 1 遍、尚未启用多版本择优和参考录音试听先验）上实测对比 18 个正式候选（默认 `cfg_rate = auto (1.30)`），**选定实测综合与纯中文双第一的 `s8-g20`**（音色 LoRA 第 8/8 轮 `vt_6c65d5_e8_s9584_l32.pth` + 语气 GPT 第 20/20 轮 `vt_6c65d5-e20.ckpt`）：
+              - **纯中文 6 句未见过句子**：**字错率 CER = 0.00%（零错字）**、**与真声重合度 `to_real = 0.9109`（18 个候选最高）**、声纹余弦 `sim = 0.8992`、像你本人 `pct = 93.91%`（与 `s1-g20` 94.07% 统计持平，`p = 50.1%`）、基频相关 `r_f0 = 0.611`、综合分 `S = 2.619`（单句最高实测 `pct = 100.0%`、`to_real = 0.949`、`CER = 0%`）。
+              - **全部 20 句未见过句子（6 纯中文 + 14 混合）**：**综合分 `S = 2.529`（全场第一）**、**总字错率 `CER = 3.15%`（全场最低）**、**声纹余弦 `sim = 0.8977`（全场最高）**、`to_real = 0.9136`、像你本人 `pct = 95.5%`（时长加权 `95.87%`）。
+              - **淘汰 `base-g10`（未微调音色底模）和 `s1-g20` 的原因**：`base-g10` 虽在全集 `pct` 名列前茅（96.5%），但纯中文有 2.60% 字错率（单句错字达 15.6%）、全集字错率 5.01%（最差）、纯中文 `to_real = 0.8843`（全场最低）；`s8-g20` 在纯中文 `to_real`（0.911 vs 0.894）、`sim`（0.899 vs 0.884）、`r_f0`（0.611 vs 0.594）、`S`（2.619 vs 2.586）和全集 `CER`（3.15% vs 3.86%）上全面胜出 `s1-g20`。
+            - **记录一处非阻塞小缺陷（留待后续清理）**：`train_exp.py` `cmd_eval` 中对 `--cands` 仍做了一次 `specs[a.shard::shards]` 切片，导致 `eval2` 里每个分片只有 1 个候选时 1～8 号分片未实际执行；0 号分片成功实测 `base-g10@0`（验证 `cfg_rate = 0` 会塌缩到 50.1%），全部 18 个默认 `cfg_rate = auto` 候选均 100% 完整跑完，不影响本次选型。
+          - **20 机并行「一模一样」完整校准与公开模型发布全部成功（`voice-publish` #1，run `49160720255`，北京时间 12-14 04:37 → 10:19）**：
+            - 写入 `声音模型/发布.txt`（运行编号 `49050009684`、候选 `s8-g20`，提交 `653f60c`）自动触发 `voice-publish`：
+              - `prepare`（16 分钟）：打包 2 GB `base-pack`、算出轻度美化一次性校准 `beautify_s_star = 0.5`、拆出 184 项校准任务；
+              - `calib1 (0..19)`：**20 / 20 台全部绿灯完成**（完成 180 / 184 项）；
+              - `calib-plan2` + `calib2 (0..3)`：4 台各补完最后 1 项，全部 184 / 184 项零缺损；
+              - `publish`（14 分钟，0 次启动合成引擎）：下载并校验全部 24 份分片产物，汇总算出实测校准结果——**语速 `zh = 1.0`**、**排序权重保持默认**（按校准增益 −0.019 < 0.05 保护门槛自动保留更优默认权重）、**24 条参考录音 × 6 句未见过句子完整试听先验 `aud-dda5801b35`**、**轻度美化 `s* = 0.5`**；打成 2.01 GB（2 份，1281 个文件，带 `SHA256SUMS.txt`）并**通过还原自检**（「从声音包还原到同样的位置以后可以直接生成」），缓存校准结果至 `vcal-4bbd194e2059b191-49160720255-1`。
+            - **正式发布公开声音模型**：[voice-model-1](https://github.com/alienalgorithm/voicetwin/releases/tag/voice-model-1)（北京时间 `2026-12-14 10:19`），并自动提交 `声音模型/当前模型.json`（提交 `0050974`）。
+          - **下一步**：请老师直接发第一段中文讲课逐字稿，放进 `讲稿/` 触发 `narrate.yml` 在 GitHub 上首次用真实 `voice-model-1` 生成无损 `.wav`（版本 A 原声 / 版本 B 去杂音 / 版本 C 轻度美化）+ `.srt` + 实测「像你本人 %」报告，由老师盲听验货。
+          """
+          import textwrap
+          sec_add = textwrap.dedent(sec_add)
+          if "## 二十九、" not in tl:
+              assert sec_target in tl, "sec_target not found"
+              tl = tl.replace(sec_target, sec_add + sec_target, 1)
+
+          dev_path = Path("research/开发记录.md")
+          dev_orig = dev_path.read_text(encoding="utf-8")
+          dev_add = textwrap.dedent("""
+          ## 2026-12-13 晚 – 12-14：100% 真实打分定出最优 `s8-g20`；20 机完整校准并发布 `voice-model-1`（分支 claude/gsv-v5）
+
+          - **100% 真实留出集打分完成（`train-real` #6，run `49135349289`）**：
+            - 直接从 `49050009684` 的 `models-warm`（5.49 GB）续跑，18 / 18 `eval1` + `plan2` + `eval2` + `report` 全绿，结果提交在 `research/训练实测/结果/`。
+            - 在 20 句未参与训练的老师真实录音（6 纯中文 + 14 中英混合，每句仅生成 1 遍、未加多版本搜索和试听先验）上，**选定 `s8-g20`**（音色 LoRA 8/8 `vt_6c65d5_e8_s9584_l32.pth` + 语气 GPT 20/20 `vt_6c65d5-e20.ckpt`，`cfg_rate = auto`）：
+              - **纯中文 6 句**：**CER = 0.00%（零错字）**、**`to_real = 0.9109`（18 候选中第一）**、`sim = 0.8992`、`pct = 93.91%`（与 `s1-g20` 94.07% 统计持平，`p = 50.1%`）、`r_f0 = 0.611`、`S = 2.619`（最佳单句 `pct = 100.0%`、`to_real = 0.949`、`CER = 0%`）；
+              - **全部 20 句**：**`S = 2.529`（全场第一）**、**`CER = 3.15%`（全场最低）**、**`sim = 0.8977`（全场最高）**、`to_real = 0.9136`、`pct = 95.5%`（时长加权 `95.87%`）；
+              - 对比淘汰 `base-g10`（纯中文 CER 2.60%、全集 CER 5.01% 最差、纯中文 `to_real = 0.8843` 最低）与 `s1-g20`（纯中文 `to_real`/`sim`/`r_f0`/`S` 及全集 `CER`/`S` 均低于 `s8-g20`）。
+            - 记下一处非阻塞问题：`train_exp.py` `cmd_eval` 对单元素 `--cands` 仍做 `specs[a.shard::shards]` 切片，致 `eval2` 分片 1～8 未执行；0 号分片实测 `base-g10@0` 验证 `cfg_rate = 0` 会塌缩至 50.1%，全部 18 个默认 `cfg_rate = auto` 候选均 100% 跑完。
+          - **20 机并行「一模一样」完整校准并发布公开声音模型（`voice-publish` #1，run `49160720255`）**：
+            - `prepare` + 20 台 `calib1` + `calib-plan2` + 4 台 `calib2` + `publish` **27 / 27 个任务全部绿灯**（UTC `12-13 20:37 → 12-14 02:19`，北京时间 `12-14 04:37 → 10:19`）。
+            - 184 / 184 项校准任务全部校验通过，`publish` 零次启动合成引擎汇总产出完整校准结果：**语速 `{'zh': 1.0}`**、**排序权重保持默认**（`weights_gain = -0.019 < 0.05`，自动保优）、**24 条参考录音 × 6 句试听先验 `aud-dda5801b35`**、**轻度美化 `beautify_s_star = 0.5`**。
+            - 打包 1281 个文件、**2.01 GB（2 份，含 `SHA256SUMS.txt`）**，通过还原自检并公开预发布 **[voice-model-1](https://github.com/alienalgorithm/voicetwin/releases/tag/voice-model-1)**，同步提交 `声音模型/当前模型.json`（提交 `0050974`）。
+          - **下一步**：接收老师第一段中文讲课逐字稿，放进 `讲稿/` 跑通首次真实 `narrate.yml` 云端生成并交付无损音频供老师盲听检验。
+          """)
+          dev = dev_orig if "voice-model-1" in dev_orig else dev_orig + dev_add
+
+          for name, old, new in [("时间线.md", tl_orig, tl), ("开发记录.md", dev_orig, dev)]:
+              removed = [l for l in difflib.unified_diff(old.splitlines(), new.splitlines(), n=0) if l.startswith('-') and not l.startswith('---')]
+              assert not removed, f"Unexpected removals in {name}: {removed}"
+
+          tl_path.write_text(tl, encoding="utf-8", newline="\n")
+          dev_path.write_text(dev, encoding="utf-8", newline="\n")
+      - name: Commit and push
+        run: |
+          git config user.name "github-actions[bot]"
+          git config user.email "41898282+github-actions[bot]@users.noreply.github.com"
+          git add research/时间线.md research/开发记录.md
+          git diff --cached --stat
+          git commit -m "记录：补充真实打分选定 s8-g20 与 voice-model-1 完整校准发布记录"
+          git pull --rebase origin claude/gsv-v5
+          git push origin HEAD:claude/gsv-v5
