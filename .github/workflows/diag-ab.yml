@@ -1,0 +1,87 @@
+name: diag-ab
+
+on:
+  push:
+    branches: [claude/gsv-v5]
+    paths:
+      - "research/音质排查/diag_ab.py"
+      - ".github/workflows/diag-ab.yml"
+  workflow_dispatch:
+
+permissions:
+  contents: write
+  actions: read
+
+env:
+  CI_SH: research/训练实测/ci.sh
+  GEN: research/GitHub生成/gh_gen.py
+  GH_TOKEN: ${{ github.token }}
+
+jobs:
+  ab:
+    runs-on: ubuntu-latest
+    timeout-minutes: 90
+    strategy:
+      fail-fast: false
+      max-parallel: 12
+      matrix:
+        variant:
+          - 01_s8_c13_oldref
+          - 02_base_c13_oldref
+          - 03_base_c10_oldref
+          - 04_base_c07_oldref
+          - 05_s1_c13_oldref
+          - 06_s1_c10_oldref
+          - 07_s2_c13_oldref
+          - 08_s2_c10_oldref
+          - 09_s8_c07_oldref
+          - 10_s2_c10_newref
+          - 11_base_c10_newref
+          - 12_v2pp_base_newref
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-python@v5
+        with:
+          python-version: "3.12"
+      - run: bash "$CI_SH" gsv-env eval
+      - run: python "$GEN" fetch-run --run 49050009684 --name models-warm --dir /mnt/w/dl
+      - run: python research/音质排查/diag_ab.py run --variant ${{ matrix.variant }} --restore /mnt/w/dl --out /mnt/w/out
+      - uses: actions/upload-artifact@v4
+        if: always()
+        with:
+          name: diag-${{ matrix.variant }}
+          path: /mnt/w/out
+          retention-days: 7
+          overwrite: true
+          if-no-files-found: ignore
+
+  collect:
+    needs: ab
+    if: ${{ !cancelled() }}
+    runs-on: ubuntu-latest
+    timeout-minutes: 20
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-python@v5
+        with:
+          python-version: "3.12"
+      - uses: actions/download-artifact@v4
+        continue-on-error: true
+        with:
+          pattern: diag-*
+          path: /mnt/w/art
+      - run: python research/音质排查/diag_ab.py collect --art /mnt/w/art --out /mnt/w/final
+      - name: Publish pre-release diag-ab
+        shell: bash
+        run: |
+          TAG="diag-ab-1"
+          i=1
+          while gh release view "$TAG" -R alienalgorithm/voicetwin >/dev/null 2>&1; do
+            i=$((i + 1))
+            TAG="diag-ab-$i"
+          done
+          gh release create "$TAG" /mnt/w/final/*.wav /mnt/w/final/all_results.json /mnt/w/final/summary.md \
+            -R alienalgorithm/voicetwin \
+            --title "音质排查 A/B 试听对比 $TAG" \
+            --notes-file /mnt/w/final/summary.md \
+            --prerelease --target "${{ github.sha }}"
